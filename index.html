@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Baby Tracker">
+<title>Baby Tracker v2.0</title>
+<style>
+:root{
+  --blue:#378ADD;--blue-l:#E6F1FB;--blue-d:#185FA5;--blue-m:#B5D4F4;
+  --green:#1D9E75;--green-l:#E1F5EE;--green-d:#0F6E56;--green-m:#9FE1CB;
+  --amber:#EF9F27;--amber-l:#FAEEDA;--amber-d:#854F0B;
+  --brown:#BA7517;--brown-l:#FFF3DC;
+  --gray-l:#f5f5f5;--gray-m:#e0e0e0;
+  --text:#1a1a1a;--text2:#555;--text3:#999;
+  --bg:#f0f2f5;--card:#fff;
+  --r:14px;--rs:9px;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,'SF Pro Text',sans-serif;background:var(--bg);color:var(--text);}
+#app{display:flex;flex-direction:column;height:100%;padding-top:var(--st);}
+#sync-bar{color:#fff;font-size:11px;text-align:center;padding:4px;display:none;flex-shrink:0;}
+#sync-bar.show{display:block;}
+#sync-bar.ok{background:#1D9E75;}
+#sync-bar.err{background:#c0392b;}
+#sync-bar.loading{background:var(--blue-d);}
+#hdr{background:var(--card);padding:10px 16px 8px;border-bottom:0.5px solid var(--gray-m);flex-shrink:0;}
+#hdr h1{font-size:18px;font-weight:700;text-align:center;}
+#hdr .ver{font-size:10px;color:#bbb;text-align:center;}
+.age{font-size:12px;color:var(--text2);text-align:center;margin-top:2px;}
+#dnav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:8px;}
+#dnav button{background:var(--gray-l);border:none;border-radius:8px;width:32px;height:32px;font-size:18px;cursor:pointer;color:var(--text2);}
+#dlbl{font-size:14px;font-weight:600;min-width:80px;text-align:center;}
+#sbar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;background:var(--card);border-bottom:0.5px solid var(--gray-m);flex-shrink:0;}
+.sc{background:var(--gray-l);border-radius:10px;padding:5px 3px;text-align:center;}
+.sc .si{font-size:15px;display:block;}
+.sc .sv{font-size:13px;font-weight:700;display:block;}
+.sc .sl{font-size:10px;color:var(--text3);}
+#tabs{display:flex;padding:0 12px;background:var(--card);border-bottom:0.5px solid var(--gray-m);flex-shrink:0;}
+.tab{flex:1;padding:9px 2px;border:none;border-bottom:2.5px solid transparent;background:none;font-size:12px;color:var(--text3);cursor:pointer;font-family:inherit;}
+.tab.on{color:var(--blue-d);border-bottom-color:var(--blue);font-weight:700;}
+#scr{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;}
+.agrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.acard{background:var(--card);border-radius:var(--r);padding:14px 12px;border:1.5px solid var(--gray-m);cursor:pointer;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.acard:active{opacity:.82;}
+.acard.asl{border-color:var(--blue);background:var(--blue-l);}
+.acard.afe{border-color:var(--green);background:var(--green-l);}
+.acard.apl{border-color:var(--amber);background:var(--amber-l);}
+.acard .ai{font-size:26px;display:block;margin-bottom:5px;}
+.acard .an{font-size:14px;font-weight:700;display:block;}
+.acard .as{font-size:11px;color:var(--text2);display:block;margin-top:2px;}
+.acard .at{font-size:18px;font-weight:700;display:block;margin-top:3px;}
+.asl .at{color:var(--blue-d);}
+.apl .at{color:var(--amber-d);}
+.tgrid{display:grid;gap:8px;margin-bottom:12px;}
+.tgrid.c2{grid-template-columns:1fr 1fr;}
+.tgrid.c3{grid-template-columns:1fr 1fr 1fr;}
+.topt{background:var(--blue-l);border:1.5px solid var(--blue-m);border-radius:var(--rs);padding:10px 5px;cursor:pointer;text-align:center;font-size:12px;color:#0C447C;font-family:inherit;}
+.topt.go{background:var(--green-l);border-color:var(--green-m);color:var(--green-d);}
+.topt .ti{font-size:20px;display:block;margin-bottom:3px;}
+.topt.on{background:var(--blue);border-color:var(--blue-d);color:#fff;}
+.topt.go.on{background:var(--green);border-color:var(--green-d);color:#fff;}
+.btn{width:100%;padding:13px;border:none;border-radius:var(--rs);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;}
+.btn.bl{background:var(--blue);color:#fff;}
+.btn.gr{background:var(--green);color:#fff;}
+.btn.gy{background:var(--gray-l);color:var(--text2);border:1px solid var(--gray-m);}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.btnrow{display:flex;gap:8px;}
+.btnrow .btn{flex:1;}
+.rbar{border-radius:var(--r);padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;}
+.rbar.bl{background:var(--blue-l);border:1.5px solid var(--blue);}
+.rbar.gr{background:var(--green-l);border:1.5px solid var(--green);}
+.rb-info{flex:1;}
+.rb-lbl{font-size:12px;}
+.bl .rb-lbl{color:var(--blue-d);}
+.gr .rb-lbl{color:var(--green-d);}
+.rb-t{font-size:24px;font-weight:700;}
+.bl .rb-t{color:var(--blue-d);}
+.gr .rb-t{color:var(--green-d);}
+.rb-stop{padding:10px 14px;border:none;border-radius:var(--rs);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;}
+.bl .rb-stop{background:var(--blue-d);color:#fff;}
+.gr .rb-stop{background:var(--green-d);color:#fff;}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.07);}
+.litem{background:var(--card);border-radius:var(--rs);padding:10px 12px;margin-bottom:7px;display:flex;align-items:center;gap:10px;box-shadow:0 1px 2px rgba(0,0,0,.05);}
+.ldot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.ldot.sleep{background:var(--blue);}
+.ldot.feed{background:var(--green);}
+.ldot.diaper{background:var(--brown);}
+.ldot.play{background:var(--amber);}
+.lbody{flex:1;min-width:0;}
+.lname{font-size:13px;font-weight:700;}
+.ldet{font-size:11px;color:var(--text2);margin-top:2px;}
+.ltime{font-size:11px;color:var(--text3);text-align:right;flex-shrink:0;}
+.ldel{background:none;border:none;font-size:20px;color:var(--gray-m);cursor:pointer;padding:0 4px;flex-shrink:0;}
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:20px;margin-left:4px;}
+.badge.bl{background:var(--blue-l);color:var(--blue-d);}
+.badge.gr{background:var(--green-l);color:var(--green-d);}
+.flbl{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;font-weight:600;}
+.fg{margin-bottom:12px;}
+select,input[type=text],input[type=time],input[type=number]{width:100%;padding:11px 12px;border:1.5px solid var(--gray-m);border-radius:var(--rs);font-size:15px;font-family:inherit;background:var(--card);color:var(--text);-webkit-appearance:none;appearance:none;outline:none;}
+select:focus,input:focus{border-color:var(--blue);}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:30px;}
+.frow2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.mlrow{display:flex;gap:8px;align-items:center;}
+.mlrow input{flex:1;}
+.mlrow span{font-size:15px;color:var(--text2);}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.sopt{border:2px solid transparent;border-radius:var(--rs);padding:6px;cursor:pointer;text-align:center;background:var(--gray-l);}
+.sopt.on{border-color:var(--brown);background:var(--brown-l);}
+.simg{width:100%;height:55px;object-fit:cover;border-radius:6px;display:block;margin-bottom:3px;}
+.slbl{font-size:10px;font-weight:700;color:var(--text2);}
+.srow{display:flex;justify-content:space-between;padding:9px 0;border-bottom:0.5px solid var(--gray-l);font-size:13px;}
+.srow:last-child{border-bottom:none;}
+.srow span:first-child{color:var(--text2);}
+.srow span:last-child{font-weight:700;}
+.pie-wrap{display:flex;align-items:center;gap:14px;padding:12px;background:var(--gray-l);border-radius:12px;margin-bottom:14px;}
+.pie-legend .pl{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.pie-legend .pc{width:11px;height:11px;border-radius:3px;flex-shrink:0;}
+.pie-legend .pn{font-size:12px;color:var(--text2);}
+.pie-legend .pv{font-size:12px;font-weight:700;margin-left:auto;}
+.airesp{background:var(--gray-l);border-radius:var(--rs);padding:12px;font-size:13px;line-height:1.7;margin-top:10px;white-space:pre-wrap;}
+.sbk{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:flex-end;}
+.sbk.show{display:flex;}
+.sheet{background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px;padding-bottom:calc(18px + var(--sb));width:100%;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.shandle{width:36px;height:4px;background:var(--gray-m);border-radius:2px;margin:0 auto 14px;}
+.sheet h3{font-size:17px;font-weight:700;margin-bottom:14px;}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 22px;border-radius:22px;font-size:14px;z-index:999;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap;}
+.empty{text-align:center;padding:30px;color:var(--text3);font-size:14px;line-height:1.8;}
+#loading{position:fixed;inset:0;background:rgba(255,255,255,.95);z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+.spin{width:36px;height:36px;border:3px solid var(--gray-m);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="loading"><div class="spin"></div><p style="font-size:14px;color:#666">連線中...</p></div>
+  <div id="sync-bar"></div>
+  <div id="hdr">
+    <h1>👶 寶寶作息紀錄</h1>
+    <div class="ver">Baby Tracker v2.0 · <span id="bin-id-display" onclick="openPairSheet()" style="cursor:pointer;color:var(--blue);">🔗 配對</span></div>
+    <div class="age" id="age-txt">計算中...</div>
+    <div id="dnav">
+      <button onclick="chDay(-1)">‹</button>
+      <span id="dlbl"></span>
+      <button onclick="chDay(1)">›</button>
+    </div>
+  </div>
+  <div id="sbar">
+    <div class="sc"><span class="si">😴</span><span class="sv" id="ss">0m</span><span class="sl">睡眠</span></div>
+    <div class="sc"><span class="si">🍼</span><span class="sv" id="sf">0次</span><span class="sl">餵奶</span></div>
+    <div class="sc"><span class="si">🚼</span><span class="sv" id="sd">0次</span><span class="sl">換尿布</span></div>
+    <div class="sc"><span class="si">🎮</span><span class="sv" id="sp">0m</span><span class="sl">玩樂</span></div>
+  </div>
+  <div id="tabs">
+    <button class="tab on" id="t-rec" onclick="goTab('rec')">⏱ 計時</button>
+    <button class="tab" id="t-man" onclick="goTab('man')">✏️ 手動</button>
+    <button class="tab" id="t-log" onclick="goTab('log')">📋 紀錄</button>
+    <button class="tab" id="t-sum" onclick="goTab('sum')">📊 總結</button>
+  </div>
+  <div id="scr">
+    <div id="pg-rec">
+      <div class="agrid">
+        <div class="acard" id="ac-sl" onclick="tapSleep()">
+          <span class="ai">😴</span><span class="an">睡眠</span>
+          <span class="as" id="sl-sub">點擊選擇方式</span>
+          <span class="at" id="sl-t" style="display:none"></span>
+        </div>
+        <div class="acard" id="ac-fe" onclick="tapFeed()">
+          <span class="ai">🍼</span><span class="an">餵奶</span>
+          <span class="as" id="fe-sub">點擊選擇方式</span>
+          <span class="at" id="fe-t" style="display:none"></span>
+        </div>
+        <div class="acard" id="ac-pl" onclick="tapPlay()">
+          <span class="ai">🎮</span><span class="an">玩樂</span>
+          <span class="as" id="pl-sub">點擊開始計時</span>
+          <span class="at" id="pl-t" style="display:none"></span>
+        </div>
+        <div class="acard" onclick="openDiaper()">
+          <span class="ai">🚼</span><span class="an">換尿布</span>
+          <span class="as">點擊紀錄</span>
+        </div>
+      </div>
+      <div id="rbars"></div>
+    </div>
+    <div id="pg-man" style="display:none">
+      <div class="card">
+        <div class="fg"><label class="flbl">類型</label>
+          <select id="m-type" onchange="buildManForm()">
+            <option value="sleep">😴 睡眠</option>
+            <option value="feed">🍼 餵奶</option>
+            <option value="diaper">🚼 換尿布</option>
+            <option value="play">🎮 玩樂</option>
+          </select>
+        </div>
+        <div id="m-body"></div>
+        <button class="btn bl" onclick="doSaveManual()">儲存紀錄</button>
+      </div>
+    </div>
+    <div id="pg-log" style="display:none"><div id="log-list"></div></div>
+    <div id="pg-sum" style="display:none">
+      <div class="card">
+        <div style="font-size:15px;font-weight:700;margin-bottom:12px" id="sum-ttl">今天的總結</div>
+        <div id="sum-body"></div>
+        <button class="btn bl" style="margin-top:12px" onclick="doAI()">✨ AI 建議與總結</button>
+        <div id="ai-out" style="display:none" class="airesp"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sheets -->
+<div class="sbk" id="sh-sl" onclick="closeSheet('sh-sl')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="shandle"></div><h3>😴 選擇睡眠方式</h3>
+    <div class="tgrid c3">
+      <button class="topt" id="ss-bed" onclick="pickST('bed')"><span class="ti">🛏</span>床上睡</button>
+      <button class="topt" id="ss-str" onclick="pickST('stroller')"><span class="ti">🛒</span>推車睡</button>
+      <button class="topt" id="ss-arm" onclick="pickST('arms')"><span class="ti">🤱</span>手上睡</button>
+    </div>
+    <button class="btn bl" id="sl-go-btn" onclick="startSleep()" disabled>請先選擇方式</button>
+  </div>
+</div>
+<div class="sbk" id="sh-fe" onclick="closeSheet('sh-fe')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="shandle"></div><h3>🍼 選擇餵奶方式</h3>
+    <div class="tgrid c2">
+      <button class="topt go" onclick="startBreast()"><span class="ti">🤱</span>親餵（計時）</button>
+      <button class="topt go" onclick="showBottle()"><span class="ti">🍼</span>瓶餵（輸入ml）</button>
+    </div>
+  </div>
+</div>
+<div class="sbk" id="sh-bt" onclick="closeSheet('sh-bt')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="shandle"></div><h3>🍼 瓶餵紀錄</h3>
+    <div class="fg"><label class="flbl">份量</label>
+      <div class="mlrow"><input type="number" id="bt-ml" placeholder="輸入 ml" min="0" max="999" inputmode="numeric"><span>ml</span></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn gy" onclick="closeSheet('sh-bt')">取消</button>
+      <button class="btn gr" onclick="saveBottle()">儲存</button>
+    </div>
+  </div>
+</div>
+<div class="sbk" id="sh-di" onclick="closeSheet('sh-di')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="shandle"></div><h3>🚼 換尿布紀錄</h3>
+    <div class="fg"><label class="flbl">類型</label>
+      <select id="di-type" onchange="toggleStool()">
+        <option value="urine">小便（尿尿）</option>
+        <option value="stool">大便</option>
+        <option value="both">大小便</option>
+      </select>
+    </div>
+    <div id="stool-sec" style="display:none">
+      <label class="flbl">大便狀態（對照圖）</label>
+      <div class="sgrid" id="stool-grid"></div>
+    </div>
+    <div class="fg"><label class="flbl">備注（選填）</label>
+      <input type="text" id="di-note" placeholder="顏色、狀態...">
+    </div>
+    <div class="btnrow">
+      <button class="btn gy" onclick="closeSheet('sh-di')">取消</button>
+      <button class="btn bl" onclick="saveDiaper()">儲存</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<!-- jsonblob.com sync -->
+
+<script>
+
+// ── jsonblob.com sync ─────────────────────────────────────────────
+var _pollTimer = null;
+var _pollCb = null;
+var _creating = false;
+
+var JBLOB_BASE = 'https://jsonblob.com/api/jsonBlob';
+
+// Get or create the blob ID
+function getMasterBinId(cb){
+  var stored = localStorage.getItem('jblob_master_id');
+  if(stored){ cb(stored); return; }
+  if(_creating){ setTimeout(function(){ getMasterBinId(cb); }, 1000); return; }
+  _creating = true;
+  showSync('首次建立資料庫...','loading');
+  fetch(JBLOB_BASE, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    body: JSON.stringify({logs:{}})
+  }).then(function(r){
+    if(!r.ok){
+      return r.text().then(function(t){ throw new Error('HTTP '+r.status+': '+t.slice(0,80)); });
+    }
+    // jsonblob returns the blob URL in the Location header
+    var loc = r.headers.get('Location') || '';
+    var id = loc.split('/').pop();
+    if(!id){
+      // fallback: try to get from response body
+      return r.json().then(function(body){
+        throw new Error('No blob ID in Location header');
+      });
+    }
+    return {id: id};
+  }).then(function(v){
+    _creating = false;
+    if(v && v.id){
+      localStorage.setItem('jblob_master_id', v.id);
+      showSync('資料庫建立完成','ok');
+      setTimeout(hideSyncBar, 1500);
+      cb(v.id);
+    } else {
+      showSync('建立失敗','err');
+      cb(null);
+    }
+  }).catch(function(e){
+    _creating = false;
+    var msg = e && e.message ? e.message : String(e);
+    showSync('連線失敗: '+msg.slice(0,30),'err');
+    toast('連線錯誤: '+msg.slice(0,50));
+    cb(null);
+  });
+}
+
+// READ all logs
+function jbRead(cb){
+  getMasterBinId(function(bid){
+    if(!bid){ cb({logs:{}}); return; }
+    fetch(JBLOB_BASE+'/'+bid, {
+      headers: {'Accept': 'application/json'}
+    }).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    }).then(function(v){
+      cb(v || {logs:{}});
+    }).catch(function(){
+      cb({logs:{}});
+    });
+  });
+}
+
+// WRITE all logs
+function jbWrite(data, cb){
+  getMasterBinId(function(bid){
+    if(!bid){ if(cb)cb('no blob'); return; }
+    fetch(JBLOB_BASE+'/'+bid, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: JSON.stringify(data)
+    }).then(function(r){
+      if(!r.ok){
+        return r.text().then(function(t){ throw new Error('HTTP '+r.status+': '+t.slice(0,80)); });
+      }
+      return r.json();
+    }).then(function(){ if(cb)cb(null); })
+      .catch(function(e){
+        if(cb)cb(e);
+        var msg = e && e.message ? e.message : String(e);
+        toast('寫入錯誤: '+msg.slice(0,50));
+      });
+  });
+}
+
+
+// Convert localDB to cloud format and write
+function syncToCloud(cb){
+  var data = {logs:{}};
+  Object.keys(localDB).forEach(function(dk){
+    if(!localDB[dk] || !localDB[dk].length) return;
+    data.logs[dk] = {};
+    localDB[dk].forEach(function(entry){
+      var key = entry.fbKey || ('e_'+entry.id);
+      entry.fbKey = key;
+      data.logs[dk][key] = entry;
+    });
+  });
+  jbWrite(data, cb);
+}
+
+// Add entry: update local first, then push entire localDB to cloud
+function fbAdd(entry){
+  showSync('儲存中...','loading');
+  var entryKey = 'e_'+entry.id;
+  var dk = dkey(entry.startTs||entry.id);
+  // Update local immediately
+  if(!localDB[dk]) localDB[dk]=[];
+  entry.fbKey = entryKey;
+  localDB[dk].unshift(entry);
+  renderAll();
+  // Push localDB to cloud
+  syncToCloud(function(err){
+    if(err){ showSync('儲存失敗','err'); toast('❌ 儲存失敗'); }
+    else{ showSync('已儲存','ok'); setTimeout(hideSyncBar,1500); }
+  });
+}
+
+// Delete entry
+function fbDel(fbKey, dateKeyStr){
+  showSync('刪除中...','loading');
+  // Update local immediately
+  if(localDB[dateKeyStr]){
+    localDB[dateKeyStr] = localDB[dateKeyStr].filter(function(e){ return e.fbKey !== fbKey; });
+    renderAll();
+  }
+  // Push to cloud
+  syncToCloud(function(err){
+    if(err){ showSync('刪除失敗','err'); }
+    else{ showSync('已刪除','ok'); setTimeout(hideSyncBar,1500); }
+  });
+}
+
+// Subscribe to a date: load once + poll every 8s
+function subscribeToDate(dateKey){
+  if(_pollTimer){ clearInterval(_pollTimer); _pollTimer=null; }
+  _pollCb = dateKey;
+  showSync('連線中...','loading');
+  function doLoad(){
+    jbRead(function(remote){
+      if(!remote) remote = {logs:{}};
+      // Update all days from remote
+      if(remote.logs){
+        Object.keys(remote.logs).forEach(function(dk){
+          var entries = remote.logs[dk];
+          localDB[dk] = entries ? Object.values(entries) : [];
+        });
+      }
+      renderAll();
+      showSync('已同步','ok');
+      setTimeout(hideSyncBar,2000);
+    });
+  }
+  doLoad();
+  _pollTimer = setInterval(doLoad, 8000);
+}
+
+function fbUNLISTEN(){
+  if(_pollTimer){ clearInterval(_pollTimer); _pollTimer=null; }
+}
+
+// Load specific date keys for AI analysis
+function fbGET(path, cb){
+  jbRead(function(remote){
+    if(!remote || !remote.logs){ cb('no data', null); return; }
+    var dk = path.replace('logs/','');
+    var entries = remote.logs[dk];
+    cb(null, entries || null);
+  });
+}
+
+
+// ── Constants ─────────────────────────────────────────────────────
+var SB=['iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAIAAAABc2X6AAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAmVUlEQVR4nIW8WZMkR5oY9l3uHhGZWVV9oHEOZ3ZX5Mq4RqNMZvrf+g96EvkicmW2w5nB4BigAfRVRx4R7v4deois6kI3hoqnrDjcv/v2wv/yf/2fiBgRAIBIiAgAABARiIiIzIyIEWDmvXdVjQh3j4j1KwBARAiICMB1Aby/DxEOEABARA8bPWyxfvtwPyKI6P2aj64P/gQAd1+Xffx0Bfs3v4oIRJD1y/XBigPeXyuqRLRiqGorwutCj0EHAEBYF/8IUALwdYV12Y/ReEy738TtA+p8gNj6aCXoAyE+vlaY5RF7EQAfcF7xXJ+amaqauZl9iOcjIB4E5NGCgBgR9AFKj9/59cu/zajHdx4+WXn7+PO/dz1eVh74SUSIv4JsRRURVbX3bhYP5PgA28fS9XgPRASI9ef69IH8D6Rcf6/8eSzbf0+kf5PicC8mH3+4cg7u9UUePjAz5veQPRYPd1M19/hYWh5v8zGx78n3Hoj/CdwP8MEj7n0suo8XfyDNY2V8/ObDo4c15UG1VsuE+OESAGDm7h7xKyn6TfLDrzVqVYF1zY8RAABmXm+6+4MSfnCtVH4MEhE98O0xhn9PvB+pN8hjoCPeY/uwkKrew4333yPcm+MHmO7fhwd+PpBl/fbBsD9s/1gF1tce1nkA6QOO/b3rA+P36E9HZHgviSCPBWZ1KwDxYL3MrPe+ajIArvsi0gdEfARlIMKDVq9EfLTfe/n/GMSP+f/YRT0YhQ9McTzyZB9Twcx613UpkfQrhOHebUbAKjX3RgUR2T0QaEU0PBzunQQgEiD6IyYgwAM0sDrhB1j/Hg8/5tVjZD6W3sfvP9bYlVBrIODuEdi7mVkphSg8QFbl+TWpztbyXgjPtEAMOOMJfrauBIgPYQb8lv78PRbBR6b4saF+sN6P+f/w5mPV+K3VfqXtIsLMzExE4fE+8HhwvA8ruvsHZvnh6cfxzf8c4Q9ewI/jlkcmbSX0Ck88sv8frPaY7SucD1R40JrVvD0Qmuk+0vqAWnBvQtYdP4I7mPnxn/GR93tMo49t+N97cyXxCuWD/P/mCg/rfPAjHnnBxzJ1RgdcHmiwrn6vY/hAs4gAQCIEiAdThHhGdd3sA3rho/gBPhLdj43Tej2OXj62t49B/4AKj59+YPw+sHCwGq2H1VeWPiDs7gCByHg23bAy9gPSPqjDBwz84PcD6B8bqod14COl+EB6H3vg/9/rsVN4oIjYfcQIv+bMA29XAFbkCc8pwsdKFQDxnl6/sTcAPMjqg35+8M5jC/KxgfiAXg9rnr3Lez8vH8jFo29BHscx8NjgnomOAACxJngIxBDrHw/sBUBYBRyJHAECImC13av8rYnjQ8q4OrEVxPc7AQBi+Lr0mRrr9oQUEAgIERBnT+Hg50UjkNalz/zAs/t4ENgV2zPO8tjREQZA+D3pEQkAwx0BSMQZ3SMMKIBWIcdwdAKgoCAKwgBwByQgCwpgQEMIwFUVPAABVk7gGTNbzSfeb4y4ShFGAAKvrCJfCQIIAOYOERS4Bg7g52AHzvnpPT+QiNz9fouzGZZf63cEUEC4m/t6PxACMSQQdQ05CImIzzEIgENEkK2xB4EBAAYjoiNEECHIfTwDZ3xWIUFAAOQV1JV38MixRwSAnzWIAMMDAQHvnQbHe93BOEt1xDnsiHuzA+uNWMWUfh1aqsM5FoyAWOXuLKzigY7OEkQ1wjQQAMMTExOHKLhhmIQjgEMApiDyYA+jeIjDHituBBCSPPwRK5QPpn71LvjAN0QIgEAAD4IgAFhD4VWAA+JeneyBaghABBFBCAHhCPLg6O/zoQejsCIMgUTAFfC4tLf727fH4+0yz2rgkRC3ZdiO425Xnmyny6kIO7lRBBDpmR+IwCvo53g9IjAggO7F98EQI6zMBkBf2YbvVd/v6eAMCOTvqYdn1xsQEIFohOtiCB4IuCq5hzuSPM7I74ntAEFEAaQBQelQ+3c/vfnmx1evbm7vlmVfa4cgIA5PgIOkp7vpi0+e/+GLT3/34unlMFB0QE3RBQyI41G64as4mwWEEFHUiHC3CMemas7F1QyJAc3eAe50+W57Vc4RpDw9iCg8PX60XnKna3SwsCNnMtHcMJCQAlDLJgwKv1F/3i3AACpbucHOY//LN9//2/ctf9nNrahG+8gCdIhbv+1N9e7f/6d3tq+v9qf7hP/z+s10Bm995u2Gsvtqts3ZEBMR9/FTdrS2qHTHOYoWBCO4GAAG+Fh4AgO/pFeCECOCtzwFQcgaA+wwHzmCBurp1JaTe7Hg4atchlXEYuYzv8+GVt7iGeIAO2D3e3h7/3z9/85fvfnw7LwtSkbzJKXHis4EFEQSko/k8L9+8el11abb/x88mnl8uN3/NdAQyO2dgsJpNVS0lp5SWpd3c3Kq1cRyHIRMh0VkVRdZoB7Q1M03IyBjg1hQARcjDwqM1Yua1lhb3/AdEDMCwMPRabTm6OfGGYWJ9bzPi3o8DBamDA92clj9///Lfvv3h+nAKEYq43Iz/8r/8h8+ff0LuoY0EkLGHf/3q3f/4yzf727sf3rwLqByffL6tvd16/4WpOTggppw4JfSAMI7CntBm7+9MladdkpGYINzMABxciLMwS3FVZzRiNLNOzUMZJTH5WZhZWAAwwl0NIAATE4m4aShUwZ4YxuSFO3LIY2xhdcOuENiD3twu372+vamuqUQEOzAwBSQAgeih3vuQcmaJZdF5DoCT80/X7fMb/ezqYto80ZtXGVEVap+ZgrJQYsmJiJGFUBJSKmkz5JQQ0AEcKdDBvQUQoAgJEriHmxNKLtStuhnEqrIUgBZIhOFo5qoNCSQRAjAyUwJXt+i1IRgwSPzqurd4xL36m7fXb66v1RxEAlwZ353m//7113/+7puwDtpy4n/3+y+B5Ieffzm2JTgj8tzbzWGx2OXxst+NHorsoWjuAcBEboEI3q2dqvdIhREYnQIUCRORuRGgu5o3APF72IgAKQQ5EAjCPAAcgRAizN1cVefTgmxb3jAlU9AeqwOaF1VjSo9EGgCcmBAggCX1pd7s7w6n2ZAByQIQafGY97cIAaaZ4PMXnxyN3vzy+s3dnRGTSDgH+NLsNOu25G4ZhIeBxyGtJTNTC49+ar3aYX86HE+SWJiHzSAJSSDAXdfYyCPUI8zd3RHJ1FZDQIhhHm4WRgBIQUCmVueqapmTYNIOt9fH490JAHJKSIzIKWV58EkrGR1oNYVqOi+LmYMIIAIwBntorO8i7Z48ffL8s5vb40+/XNcIENEAcCcEM2jmDqxBgsiZMSLCkAgdl3m5eX2jVREILTT68TATI2IBAHBzMyICIYBw1wh3U48gYiY2tdY1VAMBGRENjIDIPEyDQbbjhCD1WG/fzsfDcRxzycIsknLKSR7nIkSEEA5h7oAg6T05CAPNwR3CEPzqYvvvvvhSOP10+3PtCokDGQKRIMyYPAkAaEqBhA4eEIAkkq1pPbXTaaHAi+3mairI6Kjg0doiTsIEQa0qeaSCIgwBBs6ISYQ5q9lyXOpplsTDOEJA7woRtmgohUdbrNry7s3y5tU+QqdNQQokC3CAeB9Lr3WvNRbDiCxpM21y5qaG4GvQlQWj+W4a/vGLL188efLdjy9vDntgAWQCRAZvTaBdbeVyw9SPwnUYiAjcnJgRwN27WngM4/bi8kIGQEHA1KyrdSBAJgKiADVjd8Rzb4SIRRJzcgM37Iu5xTRxlmQavVtbrM7qHtoPvcrLH+9urk+XVwMzETlgmKOqP8pLA8ItwjAMwHLmZ0+uLi8vACCsO5ant+gl01efPv/dF5+ejne//PJyX+cmSEAMFF1D224zfPJ8N00Achi55UwESIhMqKZdzcMDSSSnkpAsoCFFyjSMOeWEhECYUhHJ4bh2PBAJASNQu5/mNh+rVoVABEqYixRwrFXNkCN5h/nQ5oNB5HG82G62uQgxEDmAParoBhAgAhIyaKSAz59efvns2UQYrYMBgiDG82dXv/vqK/D44fsfb272iNTNlvDuZq1u2f/hxfYPzzei+3a8BfO21GWp6Mieo7JV8S4A7OgKqhDq4Bj3GRiqunYPgCSCiNrNzBGQKUNg77232rUDs6QMiMhMwma+LP10qktTN4mAYYDnz8fnn2y2F6WMOSWRzCwsj4oPgUAIjBgIRuHPNsO//OHL5Tj/9eWr2+bhkYchleF6f7i9Obx6uzfIQhwBLdysPhvwX7765H/7hyeX+O7w89fL3Tvwo3lNecjbzXyk1y9Pr1/vW6vTRUrPsoOZrk0WlEQQawaG7tZbJwEkJDynGLRmABFMkAqHCMg919TN3D1qq73HdhBOcPWct7t09ZzyAIECFBEOiI+MFuKaDAPEWmXIxF9++gxZpqn88W8/X9e+NP3b6/by9dvWoCu4sHqD8DH4+a788++v/uX3u+eb+fD2r/Pxe4B9xMKU3dPLl3c//PX25Xc3128PZZR//o9fMk2mZt4hTNuKGkSsdtFVFQwlCSVEZIi1duIALsLjNLbWiCEljvDWq0dMU2FOCDyWMSCzbIdRykCBHmAeFgC8IvyoqoYAsVYXmJABkPAfv3h+tS0vXjz5+uefX719fap16S0iE3EinwpsS/5qs/vHr5589YJ25Z0vP0r8tJ06RiLIyOXuWr/968//9t9+vnsHDMVdVCUcrVtXNeu9K8SQC5u5mSIEIWh41+7uSIaAOecA9jAWLkTEyEzECBDmBhibabq4KIQCHEywWmYk97CuvWlLKcuD47m31WuetZYVghgHiCAdLssuPfny0m+/Gm/mtj/1WhGAhwTTgLuBPhl4Nzb0V7b/CezdlDoQBQyJRyTqy2GzHT755CloP+67ZMlFHA0omFh7r7WKSEoJwiEAkZhJhOM+XT43L8PX2lJi4lwoYO3lurl2tcBCQsJAhokQ3awzEDGDIpGUMggVeWg4ICLGmqxgnNOzQFABcOt491O+/v7TQb54OtizpA0hyLXqsu+n27q/i6SDLARHxEVKynn0EODMEtOWv/rDs6uLZz98c/Pj319g2RMxAJgBAgN2bQtWtyS7Kt3GgBqxUENgV3gCH3gAO1M4DAiJvvHH3m+/NVbHOaOjQ+KdOx3v3++n25gU5HUCAAAABJRU5ErkJggg==','iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAIAAAABc2X6AAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAreklEQVR4nE28aY8kSZIl9kREVc3M3SPyzqysu6qP6e6ZwXJBEPunyf+wXwiCWHJ3Z3d6ujndVV1Zd55xuZuZqsrBD+ZZM5GIANIQ8NBTRN6T94z+z//8f1AAAJEAIGIGAwEEhQcFwokoCEGICAQZRQQoCAwGAWAQRXh4gEAQCgGbk4JZcoRm8QgLpgBFIAAmCQ+okYcQOiUn5ugUTmFEpOEg6ebr2nJK0zSa+d3d7brW/X633+1bb8u6EvN+mkriHBHeCWTByuTEAkGEi0IQahxJQpIQAwAQcAoQcP4mcRAoQByIOP9OBAERtD3YVgoUCHcPd2NWJ5gT0BUKhyAihCxCgYFY1NQ9witCB6HdkDJRhCEcBCIAFEQkxcBr73/9/lXr/dNPP7u8vPzqpxffffdl19++cXnD97c3L148eJwefGbzz9Lw9j7mjkREce2Y0EgETYmgzkc5hRI2/aeR08BclBEcEQECEEBgAh0XhQgmJl8e0xEBMA9AgjAnV++vXrx4tvjaQlK3cLBINbQMLCPwuKhgGufx4xPP372xacfXl6M4s4R23yN2EEWcqr246vrf/7q2+9evv305d3nn3/2l7/9/Le/fX+L6VWlFy9efP/ddx88eaxUfv3Jh/enkdkEjjBCcIDhjOQh7gAEHOGeIghw/LuvAEDOAIjD3+8iAudl22bKREHnx2A6ryfU+jqfTvPtXEnEPUBsIT+8fntzffv80eOPP/o4URKKMe9KjpSYCQRmMkYA4UAEg+Xq5vQ//vzVX158dzP3m9X/9cWPP7+7m5e5U/nq+5ffvny3rquafP/6+u6//NP19e1/+g9/P16O2mcOgMAEcjfT1Xw2sMiQE7MmIgowiIgQEUEURAnOrkHY/ktMvZsIw12Yqyc1p7CxiBAigogA8ojC+OyDZw8fPmkhEBIgJTlV/b/+33/5Gi9++/sP/5d//H2Wwh4wzUwCzxzkTkRM21CDgO7++t27v3377by2x88+2HevtUbEfr8bxxGIlNI0jYeLgxC9/un7H378+fibLx7dmwDybSIRBLKI49K/fXml5s+fPX7wYJ9I2D0AIhYzk5TDY60ze4MMqYy1693paKYX+91uSN3w6mZ5d3V9GNNHzx6NmREaCCJQgBFTkSjjq+tZW3v64OLysCvHth+LMKVBpsM4pQFNozOHC8AUHAHAiRDnsTJhEH766MGnn95Tzn/59nuC5ZwjPAkTETPP8zIf7YNHDx9++fn9qQxC0TvC4e4UILIwSiJ5fHs9/+WrF88+ePkPf/hV6qq3dycP7A4XkoZW/d3V1el0e28/3H90b+n0/U9X3//4473Li199fi86v3z16n/85YfTafnH371JAoO2C0FgQIDeIiZgMLVqH4CIDRtScI7ONa4k7U4D12UF2hWz2oNbRYX3V6bXU+XEIY5i1JKFGGq7n5V1fFYBDwSLpkAFOdA7X7v7kMwkJJeRASHJLScBDhNeTzsMhCJIIkTgQkBBXVjC5TIURxnMcBqvX0wDiQI8LVMLrKQCKnTIJCVAIVnM5AQoSgAAAABJRU5ErkJggg==','iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAIAAAABc2X6AAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAjp0lEQVR4nH282ZJcR5IleHSxe90jABDgTmYymZVZu7RM98N8eH/DvM1Di4x0zUxXdmXnxi2ZJJIAERHu10xVTz/Y9UAQZJVDBOJy4262qR4955jL//1//VcSqBQFWWSJCKAkKKoQFQpBEgBBEBCAqCoKIKKqIlJV8xwRAQCgqu6/z4+IzCPzzPmFpKpeLmQlAVNVEZCoqvnXefK8XETeuMPDR9yfcP/0hyc7SIEQAkBVSRAyW6UEROb9uF8rxOVikWKBnBe+8YyHLX+j2f/hERFRiN4fc3eSVfXwqoctvD8+z3nYNff/P+waFwFJUDCbitlFEIAU1Oum7v/2CwnIfd8/fKGHjXljzN94y/tXeTjyojK7lKQIRHR++cl7Pmz5w4nwsM344SzwrGIRdOV8VIkAAqECKLAIkR82A5zz+uHb/3iEfzwI+OHs+vd74f79JLNERHWO4f7Yn+zHhz34H5zjY+To/fZcx8N6fXVUM7LOp3NFLcvq5gR7H8Vyd3cnmFWZZTon8usHvHF3Vb1/6huv8uOTX5+wXyG8fPCDufN6ib7RZfdn3g/+wyP3Q+IluvX+1V9esuLjn3347NlbjHrx8vvz+fz0rbcfXV+r6em8nU6nq6urR48eAdJ7jDHa0tbmPzl6P27Gv9ff+NHnvlUP1s793SDC+96sej0X7iPfw8D245EQEQ9oQe+2vm3np1t/TCTZq0YxWAWgSLKKVZWZwB6Qq6qKZj9Yig9f/T5K36/w+1d5GMDfHH/sUXBfk5kPu2zPFQ+6cgbzHw/sw05/ONSuaiV6dX188vTR4ydPIELW8Xh1XNfDus6QtiyLqrq3+YBlWcxMBG+M0I+f9DC0vBGlHr7NT8b2H1z1w6lzf9WcDvJTU+WN+Hx/3FWktfbRO0/WtlytzUBXXY4HBdUVjIKo2cFd1UQgLFV1A4v74370sAcDwod9/0Y7f/K0nzzhcvBBzhABhdR5EQHVH3Tx/bR6mEpIelPoumJtAjBHUUzV1S7tAaoWExUlSNaEHSIqRpJzPj0cnDcizf2XH6OON865D0VvTPIfjhsexK05u++fWz8eT1yW9/3TnTF0Tk4iMwEVgaiICSMBMRQBhcyFy3ktdHbGm7PtQcPuG//wefed/R8EsB+P7cP3n909G09QoG9c+JM3uYdGLnyNGbzZxFIk9JJoVaSqwBKZQVJfJ3S8XpM/TgNvQJ+fXFH/cS79cWMvTywRvYdYoIhIPbjujeUzJ/Nss7vKa+QoAuw9kCT3NgvUChAKVEiyOC+YEHCuEz74vDGHf9zmHyfh+5Pny/1khBMVgV5avSMTABASnOF6Xjvf540cMW/iOZtJgaDmBWoi+7wmkZWXxxdYKkqSUlIUKgUPm/rvjdKb2YKvF5+okK8X/xvh6mHfzTsL5tsKeD9ZZiEgLPBBULi/yUxyVVVVPpFNiYiIis7HjzEiS9VqIkuBqrguqiUsYWmBVlC5zIIHCUb2uSf3AfSH2PPhbC9SXk/814c+CLYzNP0gc81HCHSvMiB7BaevAdp+/5ojz6ycb+LzD0qatV74/ub08ub2xcuXN7d3kRVRtHZY2rPHV+88ffLWo6vj2pQlWs5Koi7TVkQBqoiKQkhSZl/oA9xzgQjudj+gD8dwVg0i0DmAeyrai1AABIWcgZU1Z/a8gYLzHSSyKisriyWy136KmWXoUFGxhXhxGr/75rvffvGXPz9//v3tqz7iNKqgouvR8GSR959ef/rxB7/4+KN3nz4+urokiiLCGkSaG2hKNaNoVQU4Exf27DVfbX9JEphzbC/X5niyWAGGiGYmSVHJzIkgI6MyzVSExcrMHe8VK0HK0q7Ww6Pj4fG6XpmpiUYOIpkKGlggXcx72dff3/zms6/+9Y9ffvn8uy1GMQkhLFiFuy68O8W337/407fP/+a7l//ln/72k3ce249eP0iqGe5MAwq5B1RXEicFUTiISrIoOIiRrfMWuZ9w7lHEEFGcJo5YUjNw4EqjuAmAEeaC8ZxQSFaIxinPMSMKaW4IJFJKWaCMiUXjz58jn48MN6FE2ZP9Iz7RiCiJGN+R/fS3V0sAAAAABJRU5ErkJggg=='];
+var STOOL_TYPES=[{id:'7',label:'7號 黃色芥末狀'},{id:'8',label:'8號 黃褐糊狀'},{id:'9',label:'9號 綠色糊狀'}];
+var SL={bed:'床上睡',stroller:'推車睡',arms:'手上睡'};
+var BIRTH=new Date('2025-12-27');
+
+// ── Time ──────────────────────────────────────────────────────────
+function nowMs(){return Date.now();}
+function tw(ts){var d=new Date(ts);return new Date(d.getTime()+d.getTimezoneOffset()*60000+8*3600000);}
+function fmtT(ts){var d=tw(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function fmtD(s){if(!s||s<1)return'0秒';if(s<60)return s+'秒';var m=Math.floor(s/60),h=Math.floor(m/60);return h>0?h+'h '+(m%60)+'m':m+'分鐘';}
+function elapsed(st){var s=Math.floor((nowMs()-st)/1000),m=Math.floor(s/60),h=Math.floor(m/60);return h>0?h+':'+String(m%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function twMid(off){off=off||0;var n=new Date();var t=new Date(n.getTime()+n.getTimezoneOffset()*60000+8*3600000);t.setHours(0,0,0,0);t.setDate(t.getDate()+off);return t.getTime()-(n.getTimezoneOffset()*60000+8*3600000);}
+function dkey(ts){var d=tw(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+var vOff=0;
+function vkey(){return dkey(twMid(vOff)+43200000);}
+function t2ts(str){if(!str)return nowMs();var parts=str.split(':');var h=parseInt(parts[0]);var m=parseInt(parts[1]);return twMid(vOff)+h*3600000+m*60000;}
+
+// ── Local DB ─────────────────────────────────────────────────────
+var localDB={};
+
+
+
+function vLogs(){return localDB[vkey()]||[];}
+
+
+
+// ── UI helpers ────────────────────────────────────────────────────
+function showSync(msg,type){
+  var el=document.getElementById('sync-bar');
+  var icon=type==='ok'?'✅ ':type==='err'?'❌ ':'⏳ ';
+  el.textContent=icon+msg;
+  el.className='show '+type;
+}
+function hideSyncBar(){document.getElementById('sync-bar').className='';}
+var _tt;
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.style.opacity='1';clearTimeout(_tt);_tt=setTimeout(function(){el.style.opacity='0';},2200);}
+function openSheet(id){document.getElementById(id).classList.add('show');}
+function closeSheet(id){document.getElementById(id).classList.remove('show');}
+
+// ── Age ───────────────────────────────────────────────────────────
+function updAge(){
+  var t=tw(nowMs());t.setHours(0,0,0,0);
+  var b=new Date(BIRTH);b.setHours(0,0,0,0);
+  var d=Math.floor((t-b)/86400000);
+  document.getElementById('age-txt').textContent=d+'天 · '+Math.floor(d/7)+'週'+(d%7)+'天';
+}
+
+// ── Nav ───────────────────────────────────────────────────────────
+var curTab='rec';
+function chDay(d){var n=vOff+d;if(n<=0){vOff=n;subscribeToDate(vkey());renderAll();}}
+function fmtVD(){if(vOff===0)return'今天';if(vOff===-1)return'昨天';var d=tw(twMid(vOff)+43200000);return(d.getMonth()+1)+'月'+d.getDate()+'日';}
+function goTab(t){
+  curTab=t;
+  ['rec','man','log','sum'].forEach(function(x){
+    document.getElementById('pg-'+x).style.display=x===t?'block':'none';
+    document.getElementById('t-'+x).classList.toggle('on',x===t);
+  });
+  if(t==='log')renderLogs();
+  if(t==='sum')renderSum();
+}
+
+// ── Sleep ─────────────────────────────────────────────────────────
+var slStart=null,slType=null,slIv=null,selST=null;
+function tapSleep(){if(slStart)return;selST=null;['bed','str','arm'].forEach(function(x){document.getElementById('ss-'+x).classList.remove('on');});var b=document.getElementById('sl-go-btn');b.disabled=true;b.textContent='請先選擇方式';openSheet('sh-sl');}
+function pickST(t){selST=t;document.getElementById('ss-bed').classList.toggle('on',t==='bed');document.getElementById('ss-str').classList.toggle('on',t==='stroller');document.getElementById('ss-arm').classList.toggle('on',t==='arms');var b=document.getElementById('sl-go-btn');b.disabled=false;b.textContent='開始計時 — '+SL[t];}
+function startSleep(){
+  if(!selST)return;closeSheet('sh-sl');slStart=nowMs();slType=selST;
+  document.getElementById('ac-sl').classList.add('asl');
+  document.getElementById('sl-sub').textContent=SL[slType];
+  document.getElementById('sl-t').style.display='block';
+  var bar=document.createElement('div');bar.className='rbar bl';bar.id='rb-sl';
+  bar.innerHTML='<div class="rb-info"><div class="rb-lbl">😴 '+SL[slType]+' · 開始 '+fmtT(slStart)+'</div><div class="rb-t" id="rb-sl-t">00:00</div></div><button class="rb-stop" onclick="stopSleep()">停止紀錄</button>';
+  document.getElementById('rbars').appendChild(bar);
+  slIv=setInterval(function(){var e=elapsed(slStart);var a=document.getElementById('sl-t');var b=document.getElementById('rb-sl-t');if(a)a.textContent=e;if(b)b.textContent=e;},1000);
+}
+function stopSleep(){
+  if(!slStart)return;
+  var end=nowMs(),dur=Math.floor((end-slStart)/1000);clearInterval(slIv);
+  fbAdd({id:end,type:'sleep',sleepType:slType,duration:dur,startTs:slStart,endTs:end});
+  slStart=null;slType=null;
+  document.getElementById('ac-sl').classList.remove('asl');
+  document.getElementById('sl-sub').textContent='點擊選擇方式';
+  document.getElementById('sl-t').style.display='none';
+  var rb=document.getElementById('rb-sl');if(rb)rb.remove();
+}
+
+// ── Feed ──────────────────────────────────────────────────────────
+var feStart=null,feIv=null;
+function tapFeed(){if(feStart)return;openSheet('sh-fe');}
+function startBreast(){
+  closeSheet('sh-fe');feStart=nowMs();
+  document.getElementById('ac-fe').classList.add('afe');
+  document.getElementById('fe-sub').textContent='親餵計時中';
+  document.getElementById('fe-t').style.display='block';
+  var bar=document.createElement('div');bar.className='rbar gr';bar.id='rb-fe';
+  bar.innerHTML='<div class="rb-info"><div class="rb-lbl">🤱 親餵 · 開始 '+fmtT(feStart)+'</div><div class="rb-t" id="rb-fe-t">00:00</div></div><button class="rb-stop" onclick="stopFeed()">停止紀錄</button>';
+  document.getElementById('rbars').appendChild(bar);
+  feIv=setInterval(function(){var e=elapsed(feStart);var a=document.getElementById('fe-t');var b=document.getElementById('rb-fe-t');if(a)a.textContent=e;if(b)b.textContent=e;},1000);
+}
+function stopFeed(){
+  if(!feStart)return;
+  var end=nowMs(),dur=Math.floor((end-feStart)/1000);clearInterval(feIv);
+  fbAdd({id:end,type:'feed',feedMode:'breast',duration:dur,startTs:feStart,endTs:end});
+  feStart=null;
+  document.getElementById('ac-fe').classList.remove('afe');
+  document.getElementById('fe-sub').textContent='點擊選擇方式';
+  document.getElementById('fe-t').style.display='none';
+  var rb=document.getElementById('rb-fe');if(rb)rb.remove();
+}
+function showBottle(){closeSheet('sh-fe');document.getElementById('bt-ml').value='';openSheet('sh-bt');setTimeout(function(){document.getElementById('bt-ml').focus();},300);}
+function saveBottle(){
+  var ml=parseInt(document.getElementById('bt-ml').value)||0;
+  var ts=nowMs();
+  fbAdd({id:ts,type:'feed',feedMode:'bottle',ml:ml,startTs:ts,endTs:ts,duration:0});
+  closeSheet('sh-bt');toast('✅ 瓶餵已儲存');
+}
+
+// ── Play ──────────────────────────────────────────────────────────
+var plStart=null,plIv=null;
+function tapPlay(){
+  if(plStart){
+    var end=nowMs(),dur=Math.floor((end-plStart)/1000);clearInterval(plIv);
+    fbAdd({id:end,type:'play',duration:dur,startTs:plStart,endTs:end});
+    plStart=null;
+    document.getElementById('ac-pl').classList.remove('apl');
+    document.getElementById('pl-sub').textContent='點擊開始計時';
+    document.getElementById('pl-t').style.display='none';
+  }else{
+    plStart=nowMs();
+    document.getElementById('ac-pl').classList.add('apl');
+    document.getElementById('pl-sub').textContent='開始 '+fmtT(plStart);
+    document.getElementById('pl-t').style.display='block';
+    plIv=setInterval(function(){var el=document.getElementById('pl-t');if(el)el.textContent=elapsed(plStart);},1000);
+  }
+}
+
+// ── Diaper ────────────────────────────────────────────────────────
+var selStool=null;
+function openDiaper(){
+  selStool=null;
+  document.getElementById('di-type').value='urine';
+  document.getElementById('stool-sec').style.display='none';
+  document.getElementById('di-note').value='';
+  var html='';
+  for(var i=0;i<STOOL_TYPES.length;i++){var s=STOOL_TYPES[i];html+='<div class="sopt" id="ds-'+s.id+'" onclick="pickStool(\''+s.id+'\')"><img class="simg" src="data:image/png;base64,'+SB[i]+'" alt="'+s.label+'"><div class="slbl">'+s.label+'</div></div>';}
+  document.getElementById('stool-grid').innerHTML=html;
+  openSheet('sh-di');
+}
+function toggleStool(){var t=document.getElementById('di-type').value;document.getElementById('stool-sec').style.display=(t==='stool'||t==='both')?'block':'none';}
+function pickStool(id){selStool=id;for(var i=0;i<STOOL_TYPES.length;i++){var el=document.getElementById('ds-'+STOOL_TYPES[i].id);if(el)el.classList.toggle('on',STOOL_TYPES[i].id===id);}}
+function saveDiaper(){
+  var t=document.getElementById('di-type').value,n=document.getElementById('di-note').value;
+  var lbl={urine:'小便',stool:'大便',both:'大小便'};
+  var si=null;if(selStool){for(var i=0;i<STOOL_TYPES.length;i++){if(STOOL_TYPES[i].id===selStool){si=STOOL_TYPES[i];break;}}}
+  var ts=nowMs();
+  fbAdd({id:ts,type:'diaper',subtype:t,label:lbl[t],stool:si,note:n,startTs:ts,endTs:ts});
+  closeSheet('sh-di');toast('✅ 換尿布已儲存');
+}
+
+// ── Manual ────────────────────────────────────────────────────────
+var mST='bed',mFM='breast',mSel=null;
+function buildManForm(){
+  var type=document.getElementById('m-type').value;
+  var td=tw(nowMs());
+  var hm=String(td.getHours()).padStart(2,'0')+':'+String(td.getMinutes()).padStart(2,'0');
+  var h='';
+  if(type==='sleep'){
+    mST='bed';
+    h='<div class="fg"><label class="flbl">睡眠方式</label><div class="tgrid c3"><button class="topt on" id="ms-bed" onclick="pmST(\'bed\')"><span class="ti">🛏</span>床上睡</button><button class="topt" id="ms-str" onclick="pmST(\'stroller\')"><span class="ti">🛒</span>推車睡</button><button class="topt" id="ms-arm" onclick="pmST(\'arms\')"><span class="ti">🤱</span>手上睡</button></div></div><div class="frow2"><div class="fg"><label class="flbl">開始時間</label><input type="time" id="ms" value="'+hm+'"></div><div class="fg"><label class="flbl">結束時間</label><input type="time" id="me" value="'+hm+'"></div></div>';
+  }else if(type==='feed'){
+    mFM='breast';
+    h='<div class="fg"><label class="flbl">餵奶方式</label><div class="tgrid c2"><button class="topt go on" id="mf-br" onclick="pmFM(\'breast\')"><span class="ti">🤱</span>親餵</button><button class="topt go" id="mf-bt" onclick="pmFM(\'bottle\')"><span class="ti">🍼</span>瓶餵</button></div></div><div id="mf-ba"><div class="frow2"><div class="fg"><label class="flbl">開始時間</label><input type="time" id="ms" value="'+hm+'"></div><div class="fg"><label class="flbl">結束時間</label><input type="time" id="me" value="'+hm+'"></div></div></div><div id="mf-bta" style="display:none"><div class="fg"><label class="flbl">時間</label><input type="time" id="mbt" value="'+hm+'"></div><div class="fg"><label class="flbl">份量</label><div class="mlrow"><input type="number" id="mml" placeholder="ml" min="0" max="999" inputmode="numeric"><span>ml</span></div></div></div>';
+  }else if(type==='diaper'){
+    mSel=null;
+    var imgs='';for(var i=0;i<STOOL_TYPES.length;i++){imgs+='<div class="sopt" id="mds-'+STOOL_TYPES[i].id+'" onclick="pmSt(\''+STOOL_TYPES[i].id+'\')"><img class="simg" src="data:image/png;base64,'+SB[i]+'" alt="'+STOOL_TYPES[i].label+'"><div class="slbl">'+STOOL_TYPES[i].label+'</div></div>';}
+    h='<div class="fg"><label class="flbl">類型</label><select id="mdt" onchange="toggleMSt()"><option value="urine">小便</option><option value="stool">大便</option><option value="both">大小便</option></select></div><div id="mst-sec" style="display:none"><label class="flbl">大便狀態</label><div class="sgrid">'+imgs+'</div></div><div class="fg"><label class="flbl">時間</label><input type="time" id="mtime" value="'+hm+'"></div><div class="fg"><label class="flbl">備注</label><input type="text" id="mnote" placeholder="顏色、狀態..."></div>';
+  }else{
+    h='<div class="frow2"><div class="fg"><label class="flbl">開始時間</label><input type="time" id="ms" value="'+hm+'"></div><div class="fg"><label class="flbl">結束時間</label><input type="time" id="me" value="'+hm+'"></div></div>';
+  }
+  document.getElementById('m-body').innerHTML=h;
+}
+function pmST(t){mST=t;['bed','str','arm'].forEach(function(x){var el=document.getElementById('ms-'+x);if(el)el.classList.toggle('on',(t==='bed'&&x==='bed')||(t==='stroller'&&x==='str')||(t==='arms'&&x==='arm'));});}
+function pmFM(t){mFM=t;var br=document.getElementById('mf-br'),bt=document.getElementById('mf-bt');if(br)br.classList.toggle('on',t==='breast');if(bt)bt.classList.toggle('on',t==='bottle');var ba=document.getElementById('mf-ba'),bta=document.getElementById('mf-bta');if(ba)ba.style.display=t==='breast'?'block':'none';if(bta)bta.style.display=t==='bottle'?'block':'none';}
+function pmSt(id){mSel=id;for(var i=0;i<STOOL_TYPES.length;i++){var el=document.getElementById('mds-'+STOOL_TYPES[i].id);if(el)el.classList.toggle('on',STOOL_TYPES[i].id===id);}}
+function toggleMSt(){var t=document.getElementById('mdt').value;var sec=document.getElementById('mst-sec');if(sec)sec.style.display=(t==='stool'||t==='both')?'block':'none';}
+
+function doSaveManual(){
+  var type=document.getElementById('m-type').value;
+  try{
+    if(type==='sleep'){
+      var sv=document.getElementById('ms'),ev=document.getElementById('me');
+      if(!sv||!sv.value||!ev||!ev.value){toast('⚠️ 請填寫時間');return;}
+      var st=t2ts(sv.value),et=t2ts(ev.value),dur=Math.max(0,Math.floor((et-st)/1000));
+      fbAdd({id:nowMs(),type:'sleep',sleepType:mST,duration:dur,startTs:st,endTs:et});
+      toast('✅ 睡眠已儲存');
+    }else if(type==='feed'){
+      if(mFM==='breast'){
+        var sv=document.getElementById('ms'),ev=document.getElementById('me');
+        if(!sv||!sv.value||!ev||!ev.value){toast('⚠️ 請填寫時間');return;}
+        var st=t2ts(sv.value),et=t2ts(ev.value),dur=Math.max(0,Math.floor((et-st)/1000));
+        fbAdd({id:nowMs(),type:'feed',feedMode:'breast',duration:dur,startTs:st,endTs:et});
+        toast('✅ 親餵已儲存');
+      }else{
+        var tv=document.getElementById('mbt'),mv=document.getElementById('mml');
+        if(!tv||!tv.value){toast('⚠️ 請填寫時間');return;}
+        var ml=parseInt(mv?mv.value:0)||0,ts=t2ts(tv.value);
+        fbAdd({id:nowMs(),type:'feed',feedMode:'bottle',ml:ml,startTs:ts,endTs:ts,duration:0});
+        toast('✅ 瓶餵已儲存');
+      }
+    }else if(type==='diaper'){
+      var tv=document.getElementById('mtime');
+      if(!tv||!tv.value){toast('⚠️ 請填寫時間');return;}
+      var dv=document.getElementById('mdt'),nv=document.getElementById('mnote');
+      var lbl={urine:'小便',stool:'大便',both:'大小便'},dt=dv?dv.value:'urine',n=nv?nv.value:'';
+      var si=null;if(mSel){for(var i=0;i<STOOL_TYPES.length;i++){if(STOOL_TYPES[i].id===mSel){si=STOOL_TYPES[i];break;}}}
+      var ts=t2ts(tv.value);
+      fbAdd({id:nowMs(),type:'diaper',subtype:dt,label:lbl[dt],stool:si,note:n,startTs:ts,endTs:ts});
+      toast('✅ 換尿布已儲存');
+    }else{
+      var sv=document.getElementById('ms'),ev=document.getElementById('me');
+      if(!sv||!sv.value||!ev||!ev.value){toast('⚠️ 請填寫時間');return;}
+      var st=t2ts(sv.value),et=t2ts(ev.value),dur=Math.max(0,Math.floor((et-st)/1000));
+      fbAdd({id:nowMs(),type:'play',duration:dur,startTs:st,endTs:et});
+      toast('✅ 玩樂已儲存');
+    }
+  }catch(err){toast('❌ 儲存失敗：'+err.message);}
+}
+
+// ── Delete ────────────────────────────────────────────────────────
+function delLog(fbKey,dk){fbDel(fbKey,dk);}
+
+// ── Render bar ────────────────────────────────────────────────────
+function renderBar(){
+  var tl=vLogs(),ss=0,fc=0,dc=0,ps=0;
+  tl.forEach(function(e){if(e.type==='sleep')ss+=e.duration||0;if(e.type==='feed')fc++;if(e.type==='diaper')dc++;if(e.type==='play')ps+=e.duration||0;});
+  document.getElementById('ss').textContent=ss>=3600?Math.floor(ss/3600)+'h':Math.floor(ss/60)+'m';
+  document.getElementById('sf').textContent=fc+'次';
+  document.getElementById('sd').textContent=dc+'次';
+  document.getElementById('sp').textContent=ps>=3600?Math.floor(ps/3600)+'h':Math.floor(ps/60)+'m';
+}
+
+// ── Render logs ───────────────────────────────────────────────────
+function renderLogs(){
+  var tl=vLogs(),el=document.getElementById('log-list');
+  if(!tl.length){el.innerHTML='<div class="empty">今天還沒有紀錄</div>';return;}
+  var sorted=tl.slice().sort(function(a,b){return(b.startTs||b.id)-(a.startTs||a.id);});
+  var tn={sleep:'睡眠',feed:'餵奶',diaper:'換尿布',play:'玩樂'};
+  var html='';
+  sorted.forEach(function(e){
+    var hr=e.startTs&&e.endTs&&e.endTs!==e.startTs;
+    var ts=hr?fmtT(e.startTs)+'–'+fmtT(e.endTs):fmtT(e.startTs||e.id);
+    var det='';
+    if(e.type==='sleep')det=fmtD(e.duration);
+    if(e.type==='feed')det=e.feedMode==='breast'?'親餵 '+(e.duration?fmtD(e.duration):''):'瓶餵 '+(e.ml||0)+'ml';
+    if(e.type==='diaper'){det=e.label||'';if(e.stool)det+=' · '+e.stool.label;if(e.note)det+=' · '+e.note;}
+    if(e.type==='play')det=fmtD(e.duration);
+    var sb=e.type==='sleep'&&e.sleepType?'<span class="badge bl">'+SL[e.sleepType]+'</span>':'';
+    var fb=e.type==='feed'?'<span class="badge gr">'+(e.feedMode==='breast'?'親餵':'瓶餵')+'</span>':'';
+    var dk=dkey(e.startTs||e.id);
+    var delBtn=e.fbKey?'<button class="ldel" onclick="delLog(\''+e.fbKey+'\',\''+dk+'\')">×</button>':'';
+    html+='<div class="litem"><div class="ldot '+e.type+'"></div><div class="lbody"><div class="lname">'+(tn[e.type]||e.type)+sb+fb+'</div>'+(det?'<div class="ldet">'+det+'</div>':'')+'</div><div class="ltime">'+ts+'</div>'+delBtn+'</div>';
+  });
+  el.innerHTML=html;
+}
+
+// ── Make SVG pie ──────────────────────────────────────────────────
+function makePie(data,title){
+  var active=data.filter(function(d){return d.v>0;});
+  if(!active.length) return '<div style="text-align:center;padding:12px;color:#999;font-size:12px;">無資料</div>';
+  var tot=active.reduce(function(s,d){return s+d.v;},0);
+  var cx=70,cy=70,r=58,ang=-Math.PI/2;
+  var svg='<svg width="140" height="140" viewBox="0 0 140 140">';
+  active.forEach(function(d){
+    var sw=2*Math.PI*(d.v/tot);
+    if(sw>=2*Math.PI-0.001){svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+d.c+'"/>';}
+    else{var x1=cx+r*Math.cos(ang),y1=cy+r*Math.sin(ang),x2=cx+r*Math.cos(ang+sw),y2=cy+r*Math.sin(ang+sw);svg+='<path d="M'+cx+','+cy+' L'+x1.toFixed(1)+','+y1.toFixed(1)+' A'+r+','+r+' 0 '+(sw>Math.PI?1:0)+',1 '+x2.toFixed(1)+','+y2.toFixed(1)+' Z" fill="'+d.c+'" stroke="#fff" stroke-width="2"/>';}
+    ang+=sw;
+  });
+  svg+='</svg>';
+  var legend=active.map(function(d){
+    return'<div class="pl"><div class="pc" style="background:'+d.c+'"></div><span class="pn">'+d.l+'</span><span class="pv">'+Math.round(d.v/tot*100)+'%</span></div>';
+  }).join('');
+  return '<div style="font-size:12px;font-weight:700;color:#555;margin-bottom:6px;">'+title+'</div>'
+    +'<div class="pie-wrap">'+svg+'<div class="pie-legend">'+legend+'</div></div>';
+}
+
+// ── Render summary + two pie charts ──────────────────────────────
+function renderSum(){
+  var tl=vLogs(),ss=0,fs=0,fc=0,dc=0,ps=0,stC=0,urineC=0,bothC=0,ml=0,brC=0,btC=0;
+  var stypes={};
+  tl.forEach(function(e){
+    if(e.type==='sleep'){ss+=e.duration||0;var k=SL[e.sleepType]||'其他';stypes[k]=(stypes[k]||0)+1;}
+    if(e.type==='feed'){fc++;fs+=e.duration||0;if(e.feedMode==='bottle'){btC++;ml+=e.ml||0;}else brC++;}
+    if(e.type==='diaper'){
+      dc++;
+      if(e.subtype==='stool')stC++;
+      else if(e.subtype==='urine')urineC++;
+      else if(e.subtype==='both'){stC++;urineC++;bothC++;}
+    }
+    if(e.type==='play')ps+=e.duration||0;
+  });
+  document.getElementById('sum-ttl').textContent=fmtVD()+'的總結';
+  var slpDet=Object.keys(stypes).map(function(k){return k+'×'+stypes[k];}).join('、')||'—';
+  var feDet=[brC?'親餵'+brC+'次':'',btC?'瓶餵'+btC+'次共'+ml+'ml':''].filter(Boolean).join('、')||'—';
+
+  // Pie 1: 實際時間比例（秒轉分鐘）
+  var pie1=[
+    {l:'睡眠 '+fmtD(ss),v:Math.round(ss/60),c:'#378ADD'},
+    {l:'餵奶 '+fmtD(fs),v:Math.round(fs/60),c:'#1D9E75'},
+    {l:'玩樂 '+fmtD(ps),v:Math.round(ps/60),c:'#EF9F27'}
+  ];
+
+  // Pie 2: 換尿布分佈（大便/小便/大小便）
+  var pie2=[
+    {l:'小便',v:urineC,c:'#F5C518'},
+    {l:'大便',v:stC - bothC,c:'#BA7517'},
+    {l:'大小便',v:bothC,c:'#8B4513'}
+  ];
+
+  var pieSection='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">'
+    +'<div class="card" style="margin-bottom:0;padding:12px;">'+makePie(pie1,'⏱ 時間分佈')+'</div>'
+    +'<div class="card" style="margin-bottom:0;padding:12px;">'+makePie(pie2,'🚼 換尿布')+'</div>'
+    +'</div>';
+
+  var rows=[
+    ['😴 睡眠',fmtD(ss)],
+    ['😴 睡眠方式',slpDet],
+    ['🍼 餵奶',feDet],
+    ['🚼 換尿布',dc+'次（大便'+(stC-bothC+bothC)+'次 / 小便'+(urineC-bothC+bothC)+'次）'],
+    ['🎮 玩樂',fmtD(ps)]
+  ].map(function(r){return'<div class="srow"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>';}).join('');
+
+  document.getElementById('sum-body').innerHTML=pieSection+rows;
+  document.getElementById('ai-out').style.display='none';
+}
+
+// ── Smart Analysis (no external API needed) ──────────────────────
+function getDayStats(offsetFromToday){
+  var k=dkey(twMid(offsetFromToday)+43200000);
+  var tl=localDB[k]||[];
+  var ss=0,fs=0,fc=0,dc=0,ps=0,stC=0,urC=0;
+  tl.forEach(function(e){
+    if(e.type==='sleep')ss+=e.duration||0;
+    if(e.type==='feed'){fc++;fs+=e.duration||0;}
+    if(e.type==='diaper'){dc++;if(e.subtype==='stool'||e.subtype==='both')stC++;else urC++;}
+    if(e.type==='play')ps+=e.duration||0;
+  });
+  return{ss:ss,fs:fs,fc:fc,dc:dc,ps:ps,stC:stC,urC:urC};
+}
+
+function getAgeStandard(days){
+  // 根據月齡給出建議範圍（秒）
+  if(days<60){        // 0-2個月
+    return{sleepMin:14*3600,sleepMax:17*3600,feedMin:8,feedMax:12,playMin:0,playMax:30*60,label:'0-2個月'};
+  }else if(days<120){ // 2-4個月
+    return{sleepMin:14*3600,sleepMax:16*3600,feedMin:6,feedMax:10,playMin:30*60,playMax:60*60,label:'2-4個月'};
+  }else if(days<180){ // 4-6個月
+    return{sleepMin:12*3600,sleepMax:16*3600,feedMin:5,feedMax:8,playMin:60*60,playMax:120*60,label:'4-6個月'};
+  }else if(days<365){ // 6-12個月
+    return{sleepMin:12*3600,sleepMax:16*3600,feedMin:4,feedMax:6,playMin:120*60,playMax:180*60,label:'6-12個月'};
+  }else{              // 1歲以上
+    return{sleepMin:11*3600,sleepMax:14*3600,feedMin:3,feedMax:5,playMin:180*60,playMax:300*60,label:'1歲以上'};
+  }
+}
+
+function statusIcon(val,min,max){
+  if(val<min)return'⬇️';
+  if(val>max)return'⬆️';
+  return'✅';
+}
+
+function doAI(){
+  var out=document.getElementById('ai-out');
+  var btn=document.querySelector('#pg-sum .btn.bl');
+  btn.textContent='分析中...';btn.disabled=true;
+
+  // 抓今天及過去6天資料，全部載入後再分析
+  function runAnalysis(){
+
+
+    var t=tw(nowMs());t.setHours(0,0,0,0);
+    var b=new Date(BIRTH);b.setHours(0,0,0,0);
+    var agedays=Math.floor((t-b)/86400000);
+    var std=getAgeStandard(agedays);
+
+    // 今天
+    var today=getDayStats(vOff);
+
+    // 過去7天平均（排除沒資料的天）
+    var validDays=[];
+    for(var i=vOff;i>=vOff-6;i--){
+      var s=getDayStats(i);
+      if(s.ss>0||s.fc>0||s.dc>0)validDays.push(s);
+    }
+    var avg7={ss:0,fs:0,fc:0,dc:0,ps:0};
+    if(validDays.length>0){
+      validDays.forEach(function(d){avg7.ss+=d.ss;avg7.fs+=d.fs;avg7.fc+=d.fc;avg7.dc+=d.dc;avg7.ps+=d.ps;});
+      avg7.ss=Math.round(avg7.ss/validDays.length);
+      avg7.fs=Math.round(avg7.fs/validDays.length);
+      avg7.fc=Math.round(avg7.fc/validDays.length);
+      avg7.dc=Math.round(avg7.dc/validDays.length);
+      avg7.ps=Math.round(avg7.ps/validDays.length);
+    }
+
+    var html='<div style="font-size:14px;font-weight:700;margin-bottom:10px;">📊 '+fmtVD()+'作息分析</div>';
+    html+='<div style="font-size:11px;color:#888;margin-bottom:12px;">寶寶 '+agedays+'天大（'+std.label+'），近'+validDays.length+'天平均比較</div>';
+
+    // 睡眠分析
+    var slpIcon=statusIcon(today.ss,std.sleepMin,std.sleepMax);
+    var slpVs7=today.ss-avg7.ss;
+    var slpVsStr=avg7.ss>0?(slpVs7>=0?' ↑較昨均多'+fmtD(Math.abs(slpVs7)):' ↓較均少'+fmtD(Math.abs(slpVs7))):'';
+    var slpAdvice=today.ss<std.sleepMin?'建議睡眠不足，可嘗試提早哄睡或增加小睡次數。':today.ss>std.sleepMax?'睡眠偏多，若精神好則無需擔心。':'睡眠時間正常！';
+    html+='<div style="background:#f8f9fa;border-radius:10px;padding:10px;margin-bottom:8px;">';
+    html+='<div style="font-size:13px;font-weight:700;margin-bottom:4px;">'+slpIcon+' 睡眠 '+fmtD(today.ss)+slpVsStr+'</div>';
+    html+='<div style="font-size:11px;color:#555;">建議：'+fmtD(std.sleepMin)+'~'+fmtD(std.sleepMax)+'</div>';
+    html+='<div style="font-size:12px;color:#333;margin-top:3px;">'+slpAdvice+'</div></div>';
+
+    // 餵奶分析
+    var feedIcon=statusIcon(today.fc,std.feedMin,std.feedMax);
+    var feedVs7=today.fc-avg7.fc;
+    var feedVsStr=avg7.fc>0?(feedVs7>=0?' ↑較均多'+Math.abs(feedVs7)+'次':' ↓較均少'+Math.abs(feedVs7)+'次'):'';
+    var feedAdvice=today.fc<std.feedMin?'餵奶次數偏少，注意寶寶是否攝取足夠。':today.fc>std.feedMax?'餵奶次數較多，屬正常範圍，依寶寶需求即可。':'餵奶次數正常！';
+    html+='<div style="background:#f8f9fa;border-radius:10px;padding:10px;margin-bottom:8px;">';
+    html+='<div style="font-size:13px;font-weight:700;margin-bottom:4px;">'+feedIcon+' 餵奶 '+today.fc+'次'+feedVsStr+'</div>';
+    html+='<div style="font-size:11px;color:#555;">建議：'+std.feedMin+'~'+std.feedMax+'次/天</div>';
+    html+='<div style="font-size:12px;color:#333;margin-top:3px;">'+feedAdvice+'</div></div>';
+
+    // 玩樂分析
+    var playIcon=statusIcon(today.ps,std.playMin,std.playMax);
+    var playVs7=today.ps-avg7.ps;
+    var playVsStr=avg7.ps>0?(playVs7>=0?' ↑較均多'+fmtD(Math.abs(playVs7)):' ↓較均少'+fmtD(Math.abs(playVs7))):'';
+    var playAdvice=today.ps<std.playMin?'互動玩樂偏少，可增加視覺刺激、說話或趴趴玩時間。':today.ps>std.playMax?'玩樂時間充足，注意寶寶疲勞訊號。':'玩樂時間正常！';
+    html+='<div style="background:#f8f9fa;border-radius:10px;padding:10px;margin-bottom:8px;">';
+    html+='<div style="font-size:13px;font-weight:700;margin-bottom:4px;">'+playIcon+' 玩樂 '+fmtD(today.ps)+playVsStr+'</div>';
+    html+='<div style="font-size:11px;color:#555;">建議：'+fmtD(std.playMin)+'~'+fmtD(std.playMax)+'</div>';
+    html+='<div style="font-size:12px;color:#333;margin-top:3px;">'+playAdvice+'</div></div>';
+
+    // 換尿布
+    var dcVs7=today.dc-avg7.dc;
+    var dcVsStr=avg7.dc>0?(dcVs7>=0?' ↑較均多'+Math.abs(dcVs7)+'次':' ↓較均少'+Math.abs(dcVs7)+'次'):'';
+    html+='<div style="background:#f8f9fa;border-radius:10px;padding:10px;margin-bottom:4px;">';
+    html+='<div style="font-size:13px;font-weight:700;margin-bottom:4px;">🚼 換尿布 '+today.dc+'次（大便'+today.stC+'次）'+dcVsStr+'</div>';
+    html+='<div style="font-size:12px;color:#555;">6~8次/天屬正常，有大便紀錄表示腸胃蠕動良好。</div></div>';
+
+    // 7天趨勢
+    if(validDays.length>=2){
+      html+='<div style="margin-top:10px;font-size:12px;color:#666;">';
+      html+='📈 近'+validDays.length+'天平均：睡眠 '+fmtD(avg7.ss)+'  餵奶 '+avg7.fc+'次  玩樂 '+fmtD(avg7.ps)+'</div>';
+    }
+
+    out.innerHTML=html;
+    out.style.display='block';
+    btn.textContent='🔄 重新分析';btn.disabled=false;
+  }
+  // 載入過去6天資料後執行分析
+  var keysToLoad=[];
+  for(var i=vOff;i>=vOff-6;i--){
+    var dk2=dkey(twMid(i)+43200000);
+    if(!localDB[dk2])keysToLoad.push(dk2);
+  }
+  if(keysToLoad.length===0){
+    runAnalysis();return;
+  }
+  var loaded=0;
+  keysToLoad.forEach(function(dk2){
+    fbGET('logs/'+dk2, function(err, v){
+      localDB[dk2]=v?Object.values(v):[];
+      loaded++;
+      if(loaded===keysToLoad.length)runAnalysis();
+    });
+  });
+}
+
+
+// ── Pairing functions ─────────────────────────────────────────────
+function openPairSheet(){
+  getMasterBinId(function(bid){
+    var el = document.getElementById('my-bin-id');
+    if(el) el.value = bid || '產生中...';
+    var display = document.getElementById('bin-id-display');
+    if(display){
+      display.textContent = bid ? '🔗 ' + bid.slice(0,8)+'...' : '🔗 配對';
+    }
+  });
+  document.getElementById('pair-input').value = '';
+  openSheet('sh-pair');
+}
+
+function copyBinId(){
+  var el = document.getElementById('my-bin-id');
+  if(!el || !el.value) return;
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(el.value).then(function(){
+      toast('✅ 配對碼已複製！傳給老婆貼上就能同步');
+    }).catch(function(){
+      el.select(); document.execCommand('copy');
+      toast('✅ 已複製！');
+    });
+  } else {
+    el.select(); document.execCommand('copy');
+    toast('✅ 已複製！');
+  }
+}
+
+function confirmPair(){
+  var input = document.getElementById('pair-input').value.trim();
+  if(!input || input.length < 10){
+    toast('⚠️ 請輸入正確的配對碼');
+    return;
+  }
+  if(!confirm('確定要使用配對碼 ' + input.slice(0,12) + '...？配對後會使用對方的資料庫，目前本地資料也會合併。')){
+    return;
+  }
+  var oldBid = localStorage.getItem('jblob_master_id');
+  var localBackup = {};
+  Object.keys(localDB).forEach(function(dk){
+    if(localDB[dk] && localDB[dk].length > 0){
+      localBackup[dk] = localDB[dk];
+    }
+  });
+  localStorage.setItem('jblob_master_id', input);
+  closeSheet('sh-pair');
+  toast('🔗 配對中，合併資料...');
+  showSync('配對中...','loading');
+  jbRead(function(remote){
+    var data = remote || {logs:{}};
+    if(!data.logs) data.logs = {};
+    Object.keys(localBackup).forEach(function(dk){
+      if(!data.logs[dk]) data.logs[dk] = {};
+      localBackup[dk].forEach(function(entry){
+        var key = entry.fbKey || ('e_' + entry.id);
+        entry.fbKey = key;
+        data.logs[dk][key] = entry;
+      });
+    });
+    jbWrite(data, function(err){
+      if(err){
+        showSync('配對失敗','err');
+        toast('❌ 配對失敗，請確認配對碼是否正確');
+        if(oldBid) localStorage.setItem('jblob_master_id', oldBid);
+        else localStorage.removeItem('jblob_master_id');
+      } else {
+        if(data.logs){
+          Object.keys(data.logs).forEach(function(dk){
+            var entries = data.logs[dk];
+            localDB[dk] = entries ? Object.values(entries) : [];
+          });
+        }
+        showSync('配對成功！','ok');
+        toast('✅ 配對成功！資料已合併同步');
+        var display = document.getElementById('bin-id-display');
+        if(display) display.textContent = '🔗 已配對';
+        updateBinDisplay();
+        subscribeToDate(vkey());
+      }
+    });
+  });
+}
+
+// Update bin ID display on load
+function updateBinDisplay(){
+  var bid = localStorage.getItem('jblob_master_id');
+  var display = document.getElementById('bin-id-display');
+  if(display){
+    display.textContent = bid ? '🔗 已配對' : '🔗 配對';
+  }
+}
+
+// ── Render all ────────────────────────────────────────────────────
+function renderAll(){
+  document.getElementById('dlbl').textContent=fmtVD();
+  renderBar();
+  if(curTab==='log')renderLogs();
+  if(curTab==='sum')renderSum();
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+// Migration: if user had old jbin_master_id, note it but don't auto-migrate
+// (jsonblob uses different API, old IDs won't work — user needs to re-pair)
+(function(){
+  var oldId = localStorage.getItem('jbin_master_id');
+  if(oldId && !localStorage.getItem('jblob_master_id')){
+    // Old JSONBin.io data won't work with jsonblob.com — start fresh
+    localStorage.removeItem('jbin_master_id');
+    toast('⚠️ 已升級 v2.0，需重新配對同步');
+  }
+})();
+updAge();
+buildManForm();
+updateBinDisplay();
+subscribeToDate(vkey());
+setInterval(updAge,60000);
+setTimeout(function(){document.getElementById('loading').style.display='none';},5000);
+
+</script>
+
+<!-- SHEET: Pair -->
+<div class="sbk" id="sh-pair" onclick="closeSheet('sh-pair')">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="shandle"></div>
+    <h3>🔗 裝置配對</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6;">
+      兩支手機使用同一個「配對碼」即可共享所有紀錄。<br>
+      第一次使用：把自己的配對碼傳給老婆，老婆輸入後即可同步。
+    </p>
+    <div class="fg">
+      <label class="flbl">📱 我的配對碼</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="text" id="my-bin-id" readonly style="background:var(--gray-l);font-size:13px;color:var(--text2);">
+        <button onclick="copyBinId()" style="padding:10px 14px;background:var(--blue);color:#fff;border:none;border-radius:var(--rs);font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;">複製</button>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="flbl">🤝 輸入老婆的配對碼（貼上後按確認）</label>
+      <input type="text" id="pair-input" placeholder="貼上配對碼..." style="font-size:13px;">
+    </div>
+    <div class="btnrow">
+      <button class="btn gy" onclick="closeSheet('sh-pair')">取消</button>
+      <button class="btn bl" onclick="confirmPair()">確認配對</button>
+    </div>
+    <p style="font-size:11px;color:var(--text3);margin-top:10px;text-align:center;">
+      配對後雙方資料會合併，每8秒自動同步一次
+    </p>
+  </div>
+</div>
+
+</body>
+</html>

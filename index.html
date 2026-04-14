@@ -270,49 +270,42 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </div>
 <div id="toast"></div>
 
-<!-- jsonblob.com sync -->
+<!-- npoint.io sync -->
 
 <script>
 
-// ── jsonblob.com sync ─────────────────────────────────────────────
+// ── npoint.io sync (free, CORS supported) ────────────────────────
 var _pollTimer = null;
 var _pollCb = null;
 var _creating = false;
 
-var JBLOB_BASE = 'https://jsonblob.com/api/jsonBlob';
+var NP_BASE = 'https://api.npoint.io';
 
-// Get or create the blob ID
+// Get or create the bin ID
 function getMasterBinId(cb){
-  var stored = localStorage.getItem('jblob_master_id');
+  var stored = localStorage.getItem('np_master_id');
   if(stored){ cb(stored); return; }
   if(_creating){ setTimeout(function(){ getMasterBinId(cb); }, 1000); return; }
   _creating = true;
   showSync('首次建立資料庫...','loading');
-  fetch(JBLOB_BASE, {
+  fetch(NP_BASE, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-    body: JSON.stringify({logs:{}})
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({contents: JSON.stringify({logs:{}})})
   }).then(function(r){
     if(!r.ok){
       return r.text().then(function(t){ throw new Error('HTTP '+r.status+': '+t.slice(0,80)); });
     }
-    // jsonblob returns the blob URL in the Location header
-    var loc = r.headers.get('Location') || '';
-    var id = loc.split('/').pop();
-    if(!id){
-      // fallback: try to get from response body
-      return r.json().then(function(body){
-        throw new Error('No blob ID in Location header');
-      });
-    }
-    return {id: id};
+    return r.json();
   }).then(function(v){
     _creating = false;
-    if(v && v.id){
-      localStorage.setItem('jblob_master_id', v.id);
+    // npoint returns { token: "abc123..." }
+    var id = v && v.token;
+    if(id){
+      localStorage.setItem('np_master_id', id);
       showSync('資料庫建立完成','ok');
       setTimeout(hideSyncBar, 1500);
-      cb(v.id);
+      cb(id);
     } else {
       showSync('建立失敗','err');
       cb(null);
@@ -330,7 +323,7 @@ function getMasterBinId(cb){
 function jbRead(cb){
   getMasterBinId(function(bid){
     if(!bid){ cb({logs:{}}); return; }
-    fetch(JBLOB_BASE+'/'+bid, {
+    fetch(NP_BASE+'/'+bid, {
       headers: {'Accept': 'application/json'}
     }).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
@@ -346,10 +339,10 @@ function jbRead(cb){
 // WRITE all logs
 function jbWrite(data, cb){
   getMasterBinId(function(bid){
-    if(!bid){ if(cb)cb('no blob'); return; }
-    fetch(JBLOB_BASE+'/'+bid, {
-      method: 'PUT',
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    if(!bid){ if(cb)cb('no bin'); return; }
+    fetch(NP_BASE+'/'+bid, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(data)
     }).then(function(r){
       if(!r.ok){
@@ -966,14 +959,14 @@ function confirmPair(){
   if(!confirm('確定要使用配對碼 ' + input.slice(0,12) + '...？配對後會使用對方的資料庫，目前本地資料也會合併。')){
     return;
   }
-  var oldBid = localStorage.getItem('jblob_master_id');
+  var oldBid = localStorage.getItem('np_master_id');
   var localBackup = {};
   Object.keys(localDB).forEach(function(dk){
     if(localDB[dk] && localDB[dk].length > 0){
       localBackup[dk] = localDB[dk];
     }
   });
-  localStorage.setItem('jblob_master_id', input);
+  localStorage.setItem('np_master_id', input);
   closeSheet('sh-pair');
   toast('🔗 配對中，合併資料...');
   showSync('配對中...','loading');
@@ -992,8 +985,8 @@ function confirmPair(){
       if(err){
         showSync('配對失敗','err');
         toast('❌ 配對失敗，請確認配對碼是否正確');
-        if(oldBid) localStorage.setItem('jblob_master_id', oldBid);
-        else localStorage.removeItem('jblob_master_id');
+        if(oldBid) localStorage.setItem('np_master_id', oldBid);
+        else localStorage.removeItem('np_master_id');
       } else {
         if(data.logs){
           Object.keys(data.logs).forEach(function(dk){
@@ -1014,7 +1007,7 @@ function confirmPair(){
 
 // Update bin ID display on load
 function updateBinDisplay(){
-  var bid = localStorage.getItem('jblob_master_id');
+  var bid = localStorage.getItem('np_master_id');
   var display = document.getElementById('bin-id-display');
   if(display){
     display.textContent = bid ? '🔗 已配對' : '🔗 配對';
@@ -1030,12 +1023,10 @@ function renderAll(){
 }
 
 // ── Init ──────────────────────────────────────────────────────────
-// Migration: if user had old jbin_master_id, note it but don't auto-migrate
-// (jsonblob uses different API, old IDs won't work — user needs to re-pair)
+// Migration: clean up old storage keys from v1.x
 (function(){
   var oldId = localStorage.getItem('jbin_master_id');
-  if(oldId && !localStorage.getItem('jblob_master_id')){
-    // Old JSONBin.io data won't work with jsonblob.com — start fresh
+  if(oldId && !localStorage.getItem('np_master_id')){
     localStorage.removeItem('jbin_master_id');
     toast('⚠️ 已升級 v2.0，需重新配對同步');
   }

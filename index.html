@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Baby Tracker">
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22Baby%20Tracker%22%2C%22short_name%22%3A%22BabyTracker%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f0f2f5%22%2C%22theme_color%22%3A%22%23378ADD%22%7D">
 <title>Baby Tracker v2.0</title>
 <style>
 :root{
@@ -141,7 +142,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
   <div id="sync-bar"></div>
   <div id="hdr">
     <h1>👶 寶寶作息紀錄</h1>
-    <div class="ver">Baby Tracker v2.0 · <span id="bin-id-display" onclick="openPairSheet()" style="cursor:pointer;color:var(--blue);">🔗 配對</span></div>
+    <div class="ver">Baby Tracker v2.0 · <span onclick="openBackupSheet()" style="cursor:pointer;color:var(--blue);">💾 備份</span></div>
     <div class="age" id="age-txt">計算中...</div>
     <div id="dnav">
       <button onclick="chDay(-1)">‹</button>
@@ -270,178 +271,195 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 </div>
 <div id="toast"></div>
 
-<!-- npoint.io sync -->
+<!-- pure localStorage -->
 
 <script>
 
-// ── npoint.io sync (free, CORS supported) ────────────────────────
-var _pollTimer = null;
-var _pollCb = null;
-var _creating = false;
+// ── 純 localStorage + IndexedDB 雙重儲存 ─────────────────────────
+var _idb = null;
 
-var NP_BASE = 'https://api.npoint.io';
-
-// Get or create the bin ID
-function getMasterBinId(cb){
-  var stored = localStorage.getItem('np_master_id');
-  if(stored){ cb(stored); return; }
-  if(_creating){ setTimeout(function(){ getMasterBinId(cb); }, 1000); return; }
-  _creating = true;
-  showSync('首次建立資料庫...','loading');
-  fetch(NP_BASE, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({contents: JSON.stringify({logs:{}})})
-  }).then(function(r){
-    if(!r.ok){
-      return r.text().then(function(t){ throw new Error('HTTP '+r.status+': '+t.slice(0,80)); });
+function openIDB(cb){
+  if(_idb){ cb(_idb); return; }
+  var req = indexedDB.open('BabyTrackerDB', 1);
+  req.onupgradeneeded = function(e){
+    var db = e.target.result;
+    if(!db.objectStoreNames.contains('data')){
+      db.createObjectStore('data');
     }
-    return r.json();
-  }).then(function(v){
-    _creating = false;
-    // npoint returns { token: "abc123..." }
-    var id = v && v.token;
-    if(id){
-      localStorage.setItem('np_master_id', id);
-      showSync('資料庫建立完成','ok');
-      setTimeout(hideSyncBar, 1500);
-      cb(id);
-    } else {
-      showSync('建立失敗','err');
-      cb(null);
+  };
+  req.onsuccess = function(e){
+    _idb = e.target.result;
+    cb(_idb);
+  };
+  req.onerror = function(){ cb(null); };
+}
+
+function saveLocal(){
+  var json = JSON.stringify(localDB);
+  // Save to localStorage
+  try{ localStorage.setItem('bt_localDB', json); }catch(e){}
+  // Also save to IndexedDB (more persistent on iOS PWA)
+  try{
+    openIDB(function(db){
+      if(!db) return;
+      var tx = db.transaction('data','readwrite');
+      tx.objectStore('data').put(json, 'bt_localDB');
+    });
+  }catch(e){}
+}
+
+function loadLocal(cb){
+  // Try localStorage first (fastest)
+  try{
+    var s = localStorage.getItem('bt_localDB');
+    if(s){
+      localDB = JSON.parse(s);
+      if(cb) cb();
+      return;
     }
-  }).catch(function(e){
-    _creating = false;
-    var msg = e && e.message ? e.message : String(e);
-    showSync('連線失敗: '+msg.slice(0,30),'err');
-    toast('連線錯誤: '+msg.slice(0,50));
-    cb(null);
-  });
-}
-
-// READ all logs
-function jbRead(cb){
-  getMasterBinId(function(bid){
-    if(!bid){ cb({logs:{}}); return; }
-    fetch(NP_BASE+'/'+bid, {
-      headers: {'Accept': 'application/json'}
-    }).then(function(r){
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      return r.json();
-    }).then(function(v){
-      cb(v || {logs:{}});
-    }).catch(function(){
-      cb({logs:{}});
+  }catch(e){}
+  // Fallback: try IndexedDB
+  try{
+    openIDB(function(db){
+      if(!db){ if(cb) cb(); return; }
+      var tx = db.transaction('data','readonly');
+      var req = tx.objectStore('data').get('bt_localDB');
+      req.onsuccess = function(){
+        if(req.result){
+          try{
+            localDB = JSON.parse(req.result);
+            // Restore to localStorage too
+            try{ localStorage.setItem('bt_localDB', req.result); }catch(e2){}
+          }catch(e){}
+        }
+        if(cb) cb();
+      };
+      req.onerror = function(){ if(cb) cb(); };
     });
-  });
+  }catch(e){ if(cb) cb(); }
 }
 
-// WRITE all logs
-function jbWrite(data, cb){
-  getMasterBinId(function(bid){
-    if(!bid){ if(cb)cb('no bin'); return; }
-    fetch(NP_BASE+'/'+bid, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(data)
-    }).then(function(r){
-      if(!r.ok){
-        return r.text().then(function(t){ throw new Error('HTTP '+r.status+': '+t.slice(0,80)); });
-      }
-      return r.json();
-    }).then(function(){ if(cb)cb(null); })
-      .catch(function(e){
-        if(cb)cb(e);
-        var msg = e && e.message ? e.message : String(e);
-        toast('寫入錯誤: '+msg.slice(0,50));
-      });
-  });
-}
-
-
-// Convert localDB to cloud format and write
-function syncToCloud(cb){
-  var data = {logs:{}};
-  Object.keys(localDB).forEach(function(dk){
-    if(!localDB[dk] || !localDB[dk].length) return;
-    data.logs[dk] = {};
-    localDB[dk].forEach(function(entry){
-      var key = entry.fbKey || ('e_'+entry.id);
-      entry.fbKey = key;
-      data.logs[dk][key] = entry;
-    });
-  });
-  jbWrite(data, cb);
-}
-
-// Add entry: update local first, then push entire localDB to cloud
+// Add entry
 function fbAdd(entry){
-  showSync('儲存中...','loading');
   var entryKey = 'e_'+entry.id;
   var dk = dkey(entry.startTs||entry.id);
-  // Update local immediately
   if(!localDB[dk]) localDB[dk]=[];
   entry.fbKey = entryKey;
   localDB[dk].unshift(entry);
+  saveLocal();
   renderAll();
-  // Push localDB to cloud
-  syncToCloud(function(err){
-    if(err){ showSync('儲存失敗','err'); toast('❌ 儲存失敗'); }
-    else{ showSync('已儲存','ok'); setTimeout(hideSyncBar,1500); }
-  });
+  toast('✅ 已儲存');
 }
 
 // Delete entry
 function fbDel(fbKey, dateKeyStr){
-  showSync('刪除中...','loading');
-  // Update local immediately
   if(localDB[dateKeyStr]){
     localDB[dateKeyStr] = localDB[dateKeyStr].filter(function(e){ return e.fbKey !== fbKey; });
+    saveLocal();
     renderAll();
+    toast('✅ 已刪除');
   }
-  // Push to cloud
-  syncToCloud(function(err){
-    if(err){ showSync('刪除失敗','err'); }
-    else{ showSync('已刪除','ok'); setTimeout(hideSyncBar,1500); }
-  });
 }
 
-// Subscribe to a date: load once + poll every 8s
+// Subscribe (just load local)
 function subscribeToDate(dateKey){
-  if(_pollTimer){ clearInterval(_pollTimer); _pollTimer=null; }
-  _pollCb = dateKey;
-  showSync('連線中...','loading');
-  function doLoad(){
-    jbRead(function(remote){
-      if(!remote) remote = {logs:{}};
-      // Update all days from remote
-      if(remote.logs){
-        Object.keys(remote.logs).forEach(function(dk){
-          var entries = remote.logs[dk];
-          localDB[dk] = entries ? Object.values(entries) : [];
-        });
-      }
-      renderAll();
-      showSync('已同步','ok');
-      setTimeout(hideSyncBar,2000);
-    });
-  }
-  doLoad();
-  _pollTimer = setInterval(doLoad, 8000);
+  loadLocal();
+  renderAll();
 }
 
-function fbUNLISTEN(){
-  if(_pollTimer){ clearInterval(_pollTimer); _pollTimer=null; }
-}
+function fbUNLISTEN(){}
 
-// Load specific date keys for AI analysis
+// Load specific date keys for AI analysis (local only)
 function fbGET(path, cb){
-  jbRead(function(remote){
-    if(!remote || !remote.logs){ cb('no data', null); return; }
-    var dk = path.replace('logs/','');
-    var entries = remote.logs[dk];
-    cb(null, entries || null);
-  });
+  var dk = path.replace('logs/','');
+  var entries = localDB[dk];
+  if(entries && entries.length){
+    var obj = {};
+    entries.forEach(function(e){ obj[e.fbKey || ('e_'+e.id)] = e; });
+    cb(null, obj);
+  } else {
+    cb(null, null);
+  }
+}
+
+// ── 匯出/匯入 JSON（手動同步用）────────────────────────────────
+function exportData(){
+  var json = JSON.stringify(localDB);
+  // Try Web Share API with text (most reliable on iOS)
+  if(navigator.share){
+    navigator.share({
+      title: '寶寶作息備份 ' + dkey(nowMs()),
+      text: json
+    }).then(function(){
+      toast('✅ 已分享備份');
+    }).catch(function(){});
+    return;
+  }
+  // Fallback: copy to clipboard
+  copyTextToClipboard(json);
+}
+
+function copyBackupToClipboard(){
+  var json = JSON.stringify(localDB);
+  copyTextToClipboard(json);
+}
+
+function copyTextToClipboard(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      toast('✅ 已複製到剪貼簿！可貼到 LINE 或備忘錄');
+    }).catch(function(){
+      fallbackCopy(text);
+    });
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text){
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  toast('✅ 已複製！可貼到 LINE 或備忘錄');
+}
+
+function showImportBox(){
+  document.getElementById('import-box').style.display='block';
+  setTimeout(function(){ document.getElementById('import-text').focus(); },300);
+}
+
+function doImportFromText(){
+  var text = document.getElementById('import-text').value.trim();
+  if(!text){ toast('⚠️ 請先貼上備份資料'); return; }
+  try{
+    var data = JSON.parse(text);
+    var count = 0;
+    Object.keys(data).forEach(function(dk){
+      if(!localDB[dk]) localDB[dk] = [];
+      var existingKeys = {};
+      localDB[dk].forEach(function(e){ if(e.fbKey) existingKeys[e.fbKey] = true; });
+      (data[dk]||[]).forEach(function(e){
+        var key = e.fbKey || ('e_'+e.id);
+        if(!existingKeys[key]){
+          e.fbKey = key;
+          localDB[dk].push(e);
+          count++;
+        }
+      });
+    });
+    saveLocal();
+    renderAll();
+    document.getElementById('import-text').value = '';
+    document.getElementById('import-box').style.display = 'none';
+    closeSheet('sh-backup');
+    toast('✅ 已匯入 '+count+' 筆紀錄');
+  }catch(err){
+    toast('❌ 匯入失敗：資料格式錯誤');
+  }
 }
 
 
@@ -920,98 +938,14 @@ function doAI(){
 }
 
 
-// ── Pairing functions ─────────────────────────────────────────────
-function openPairSheet(){
-  getMasterBinId(function(bid){
-    var el = document.getElementById('my-bin-id');
-    if(el) el.value = bid || '產生中...';
-    var display = document.getElementById('bin-id-display');
-    if(display){
-      display.textContent = bid ? '🔗 ' + bid.slice(0,8)+'...' : '🔗 配對';
-    }
-  });
-  document.getElementById('pair-input').value = '';
-  openSheet('sh-pair');
-}
-
-function copyBinId(){
-  var el = document.getElementById('my-bin-id');
-  if(!el || !el.value) return;
-  if(navigator.clipboard){
-    navigator.clipboard.writeText(el.value).then(function(){
-      toast('✅ 配對碼已複製！傳給老婆貼上就能同步');
-    }).catch(function(){
-      el.select(); document.execCommand('copy');
-      toast('✅ 已複製！');
-    });
-  } else {
-    el.select(); document.execCommand('copy');
-    toast('✅ 已複製！');
-  }
-}
-
-function confirmPair(){
-  var input = document.getElementById('pair-input').value.trim();
-  if(!input || input.length < 10){
-    toast('⚠️ 請輸入正確的配對碼');
-    return;
-  }
-  if(!confirm('確定要使用配對碼 ' + input.slice(0,12) + '...？配對後會使用對方的資料庫，目前本地資料也會合併。')){
-    return;
-  }
-  var oldBid = localStorage.getItem('np_master_id');
-  var localBackup = {};
-  Object.keys(localDB).forEach(function(dk){
-    if(localDB[dk] && localDB[dk].length > 0){
-      localBackup[dk] = localDB[dk];
-    }
-  });
-  localStorage.setItem('np_master_id', input);
-  closeSheet('sh-pair');
-  toast('🔗 配對中，合併資料...');
-  showSync('配對中...','loading');
-  jbRead(function(remote){
-    var data = remote || {logs:{}};
-    if(!data.logs) data.logs = {};
-    Object.keys(localBackup).forEach(function(dk){
-      if(!data.logs[dk]) data.logs[dk] = {};
-      localBackup[dk].forEach(function(entry){
-        var key = entry.fbKey || ('e_' + entry.id);
-        entry.fbKey = key;
-        data.logs[dk][key] = entry;
-      });
-    });
-    jbWrite(data, function(err){
-      if(err){
-        showSync('配對失敗','err');
-        toast('❌ 配對失敗，請確認配對碼是否正確');
-        if(oldBid) localStorage.setItem('np_master_id', oldBid);
-        else localStorage.removeItem('np_master_id');
-      } else {
-        if(data.logs){
-          Object.keys(data.logs).forEach(function(dk){
-            var entries = data.logs[dk];
-            localDB[dk] = entries ? Object.values(entries) : [];
-          });
-        }
-        showSync('配對成功！','ok');
-        toast('✅ 配對成功！資料已合併同步');
-        var display = document.getElementById('bin-id-display');
-        if(display) display.textContent = '🔗 已配對';
-        updateBinDisplay();
-        subscribeToDate(vkey());
-      }
-    });
-  });
-}
-
-// Update bin ID display on load
-function updateBinDisplay(){
-  var bid = localStorage.getItem('np_master_id');
-  var display = document.getElementById('bin-id-display');
-  if(display){
-    display.textContent = bid ? '🔗 已配對' : '🔗 配對';
-  }
+// ── Backup functions ─────────────────────────────────────────────
+function openBackupSheet(){
+  // Show record count
+  var count = 0;
+  Object.keys(localDB).forEach(function(dk){ count += (localDB[dk]||[]).length; });
+  var el = document.getElementById('backup-count');
+  if(el) el.textContent = '目前共有 ' + count + ' 筆紀錄';
+  openSheet('sh-backup');
 }
 
 // ── Render all ────────────────────────────────────────────────────
@@ -1023,49 +957,46 @@ function renderAll(){
 }
 
 // ── Init ──────────────────────────────────────────────────────────
-// Migration: clean up old storage keys from v1.x
-(function(){
-  var oldId = localStorage.getItem('jbin_master_id');
-  if(oldId && !localStorage.getItem('np_master_id')){
-    localStorage.removeItem('jbin_master_id');
-    toast('⚠️ 已升級 v2.0，需重新配對同步');
-  }
-})();
 updAge();
 buildManForm();
-updateBinDisplay();
-subscribeToDate(vkey());
+// Load data (try localStorage first, fallback to IndexedDB)
+loadLocal(function(){
+  setTimeout(function(){document.getElementById('loading').style.display='none';},300);
+  renderAll();
+});
 setInterval(updAge,60000);
-setTimeout(function(){document.getElementById('loading').style.display='none';},5000);
+
+// Register service worker for PWA persistence
+if('serviceWorker' in navigator){
+  var swCode = 'self.addEventListener("fetch",function(e){e.respondWith(fetch(e.request).catch(function(){return caches.match(e.request)}))});';
+  var swBlob = new Blob([swCode],{type:'application/javascript'});
+  var swUrl = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swUrl).catch(function(){});
+}
 
 </script>
 
-<!-- SHEET: Pair -->
-<div class="sbk" id="sh-pair" onclick="closeSheet('sh-pair')">
+<!-- SHEET: Backup -->
+<div class="sbk" id="sh-backup" onclick="closeSheet('sh-backup')">
   <div class="sheet" onclick="event.stopPropagation()">
     <div class="shandle"></div>
-    <h3>🔗 裝置配對</h3>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6;">
-      兩支手機使用同一個「配對碼」即可共享所有紀錄。<br>
-      第一次使用：把自己的配對碼傳給老婆，老婆輸入後即可同步。
+    <h3>💾 資料備份</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:8px;line-height:1.6;">
+      匯出：將資料透過 LINE、備忘錄等方式傳給另一支手機。<br>
+      匯入：從剪貼簿貼上備份資料。
     </p>
-    <div class="fg">
-      <label class="flbl">📱 我的配對碼</label>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input type="text" id="my-bin-id" readonly style="background:var(--gray-l);font-size:13px;color:var(--text2);">
-        <button onclick="copyBinId()" style="padding:10px 14px;background:var(--blue);color:#fff;border:none;border-radius:var(--rs);font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;">複製</button>
-      </div>
+    <p style="font-size:13px;color:var(--blue-d);font-weight:600;margin-bottom:14px;" id="backup-count"></p>
+    <button class="btn bl" style="margin-bottom:8px;" onclick="exportData();closeSheet('sh-backup')">📤 分享備份（傳給老婆）</button>
+    <button class="btn gy" style="margin-bottom:8px;" onclick="copyBackupToClipboard();closeSheet('sh-backup')">📋 複製備份到剪貼簿</button>
+    <button class="btn gr" style="margin-bottom:8px;" onclick="showImportBox()">📥 匯入資料</button>
+    <div id="import-box" style="display:none;margin-bottom:8px;">
+      <label class="flbl">貼上備份資料：</label>
+      <textarea id="import-text" style="width:100%;height:80px;border:1.5px solid var(--gray-m);border-radius:var(--rs);padding:8px;font-size:12px;font-family:monospace;" placeholder="在這裡貼上從另一支手機複製的備份資料..."></textarea>
+      <button class="btn gr" style="margin-top:6px;" onclick="doImportFromText()">確認匯入</button>
     </div>
-    <div class="fg">
-      <label class="flbl">🤝 輸入老婆的配對碼（貼上後按確認）</label>
-      <input type="text" id="pair-input" placeholder="貼上配對碼..." style="font-size:13px;">
-    </div>
-    <div class="btnrow">
-      <button class="btn gy" onclick="closeSheet('sh-pair')">取消</button>
-      <button class="btn bl" onclick="confirmPair()">確認配對</button>
-    </div>
+    <button class="btn gy" onclick="closeSheet('sh-backup')">關閉</button>
     <p style="font-size:11px;color:var(--text3);margin-top:10px;text-align:center;">
-      配對後雙方資料會合併，每8秒自動同步一次
+      匯入時會自動合併，不會覆蓋現有紀錄
     </p>
   </div>
 </div>

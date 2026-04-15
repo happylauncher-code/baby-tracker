@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Baby Tracker">
-<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22Baby%20Tracker%22%2C%22short_name%22%3A%22BabyTracker%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f0f2f5%22%2C%22theme_color%22%3A%22%23378ADD%22%7D">
+<link rel="manifest" href="./manifest.json">
 <title>Baby Tracker v2.0</title>
 <style>
 :root{
@@ -966,12 +966,9 @@ loadLocal(function(){
 });
 setInterval(updAge,60000);
 
-// Register service worker for PWA persistence
+// Register service worker for PWA
 if('serviceWorker' in navigator){
-  var swCode = 'self.addEventListener("fetch",function(e){e.respondWith(fetch(e.request).catch(function(){return caches.match(e.request)}))});';
-  var swBlob = new Blob([swCode],{type:'application/javascript'});
-  var swUrl = URL.createObjectURL(swBlob);
-  navigator.serviceWorker.register(swUrl).catch(function(){});
+  navigator.serviceWorker.register('./sw.js').catch(function(){});
 }
 
 </script>
